@@ -513,7 +513,7 @@ input[type="text"]:focus, select:focus { outline: 2px solid var(--ink); outline-
           <button type="button" class="btn small" id="btnSaveFormat">Format speichern</button>
           <button type="button" class="btn small" id="btnCancelFormat">Abbrechen</button>
         </div>
-        <p class="note">Eigene Formate werden als Cookie in diesem Browser gespeichert. Bei lokal geöffneten Dateien sperren manche Browser Cookies – dann landen sie im lokalen Browser-Speicher. Es werden nur die Maße gespeichert.</p>
+        <p class="note">Eigene Formate werden nur im lokalen Speicher dieses Browsers (localStorage) abgelegt, kein Cookie, nichts verlässt das Gerät. Gespeichert werden nur die Maße.</p>
       </div>
       <div id="plainControls">
         <div class="row">
@@ -1101,7 +1101,7 @@ var FONT_DATA = {
   var SHEET_W = 210, SHEET_H = 297;
   var SAFE = 5;              // freier Blattrand in mm – wird nie bedruckt
   var ROTATE_GAIN = 1.15;    // nur drehen, wenn das Motiv dadurch mindestens 15 % größer wird
-  var CUSTOM_COOKIE = 'schaeublone_formate';
+  var OLD_COOKIE = 'schaeublone_formate';   // nur noch zum Aufräumen alter Versionen
   var CUSTOM_LS = 'schaeublone.formate.v1';
 
   // Normalpapier: Raster aus Seitenrand und Abstand, mit Schnittmarken
@@ -1233,17 +1233,8 @@ var FONT_DATA = {
     return { marks: marks, lines: lines };
   }
 
-  // ---------- eigene Formate: Cookie, ersatzweise localStorage ----------
-  function readCookie(name) {
-    try {
-      var parts = document.cookie ? document.cookie.split('; ') : [];
-      for (var i = 0; i < parts.length; i++) {
-        var eq = parts[i].indexOf('=');
-        if (parts[i].slice(0, eq) === name) return decodeURIComponent(parts[i].slice(eq + 1));
-      }
-    } catch (e) { /* Cookies nicht verfügbar */ }
-    return null;
-  }
+  // ---------- eigene Formate: nur im lokalen Browser-Speicher (localStorage) ----------
+  var MAX_CUSTOM = 50;
 
   function validCustom(f) {
     var nums = ['cols', 'rows', 'w', 'h', 'top', 'left', 'gx', 'gy'];
@@ -1252,39 +1243,40 @@ var FONT_DATA = {
   }
 
   function loadCustomFormats() {
-    var raw = readCookie(CUSTOM_COOKIE), list = null;
-    if (!raw) { try { raw = localStorage.getItem(CUSTOM_LS); } catch (e) { raw = null; } }
+    var raw = null, list = null;
+    try { raw = localStorage.getItem(CUSTOM_LS); } catch (e) { raw = null; }
     try { list = raw ? JSON.parse(raw) : []; } catch (e) { list = []; }
     customFormats = Array.isArray(list) ? list.filter(validCustom) : [];
+    // Altlast einer früheren Version: Formate aus dem Cookie übernehmen und das Cookie löschen
+    try {
+      var parts = document.cookie ? document.cookie.split('; ') : [];
+      for (var i = 0; i < parts.length; i++) {
+        var eq = parts[i].indexOf('=');
+        if (parts[i].slice(0, eq) !== OLD_COOKIE) continue;
+        var old = JSON.parse(decodeURIComponent(parts[i].slice(eq + 1)) || '[]');
+        if (Array.isArray(old)) {
+          old.filter(validCustom).forEach(function (f) {
+            if (!customFormats.some(function (x) { return x.id === f.id; })) customFormats.push(f);
+          });
+          storeCustomFormats();
+        }
+        document.cookie = OLD_COOKIE + '=; max-age=0; path=/; SameSite=Strict';
+      }
+    } catch (e) { /* keine Cookies – nichts zu übernehmen */ }
   }
 
-  // speichert die Liste; Ergebnis: 'cookie', 'local' oder 'fail'
+  // speichert die Liste; Ergebnis: true, wenn der Browser es erlaubt
   function storeCustomFormats() {
-    var json = JSON.stringify(customFormats.map(function (f) {
-      return { id: f.id, name: f.name, cols: f.cols, rows: f.rows, w: f.w, h: f.h, top: f.top, left: f.left, gx: f.gx, gy: f.gy };
-    }));
-    var enc = encodeURIComponent(json);
-    if (enc.length > 3800) return 'toolong';
-    var where = 'fail';
     try {
       if (customFormats.length) {
-        document.cookie = CUSTOM_COOKIE + '=' + enc + '; max-age=31536000; path=/; SameSite=Strict' +
-          (location.protocol === 'https:' ? '; Secure' : '');
-      } else {
-        document.cookie = CUSTOM_COOKIE + '=; max-age=0; path=/; SameSite=Strict';
-      }
-      if ((readCookie(CUSTOM_COOKIE) || '') === (customFormats.length ? json : '')) where = 'cookie';
-    } catch (e) { /* Cookies gesperrt */ }
-    try {
-      // Cookies gehen bei lokal geöffneten Dateien (file://) in manchen Browsern nicht – dann localStorage
-      if (where !== 'cookie') {
-        if (customFormats.length) localStorage.setItem(CUSTOM_LS, json); else localStorage.removeItem(CUSTOM_LS);
-        where = 'local';
+        localStorage.setItem(CUSTOM_LS, JSON.stringify(customFormats.map(function (f) {
+          return { id: f.id, name: f.name, cols: f.cols, rows: f.rows, w: f.w, h: f.h, top: f.top, left: f.left, gx: f.gx, gy: f.gy };
+        })));
       } else {
         localStorage.removeItem(CUSTOM_LS);
       }
-    } catch (e) { /* auch localStorage nicht verfügbar */ }
-    return where;
+      return true;
+    } catch (e) { return false; }
   }
 
   function isSide() { return S.textPos === 'left' || S.textPos === 'right'; }
@@ -2439,20 +2431,17 @@ var FONT_DATA = {
     if (err) { $('#formatError').textContent = err; return; }
     f.name = f.name.slice(0, 60);
     var idx = customFormats.findIndex(function (x) { return x.id === f.id; });
-    var before = customFormats.slice();
-    if (idx >= 0) customFormats[idx] = f; else customFormats.push(f);
-    var where = storeCustomFormats();
-    if (where === 'toolong') {
-      customFormats = before;
-      $('#formatError').textContent = 'Zu viele eigene Formate für ein Cookie (max. ca. 4 KB). Bitte erst eines löschen.';
+    if (idx < 0 && customFormats.length >= MAX_CUSTOM) {
+      $('#formatError').textContent = 'Es sind schon ' + MAX_CUSTOM + ' eigene Formate gespeichert. Bitte erst eines löschen.';
       return;
     }
+    if (idx >= 0) customFormats[idx] = f; else customFormats.push(f);
+    var stored = storeCustomFormats();
     S.sheetFormat = f.id;
     $('#formatEditor').hidden = true;
     populateFormats(); syncControls(); saveSettings(); schedule();
-    toast(where === 'cookie' ? 'Format gespeichert (Cookie in diesem Browser).'
-      : where === 'local' ? 'Format gespeichert. Cookies sind bei lokal geöffneten Dateien gesperrt – stattdessen im lokalen Browser-Speicher abgelegt.'
-      : 'Format gilt nur bis zum Schließen – der Browser erlaubt keine Speicherung.', 4500);
+    toast(stored ? 'Format im lokalen Speicher dieses Browsers gespeichert.'
+      : 'Format gilt nur bis zum Schließen – der Browser erlaubt keine lokale Speicherung.', 4500);
   }
 
   function deleteFormat() {

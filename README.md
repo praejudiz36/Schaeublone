@@ -25,7 +25,7 @@ Eine Web-App in **einer einzigen HTML-Datei**: Sie macht aus einem Porträtfoto 
   - **Druckbogen und Sticker (A4) zum Selbstdrucken**, als Vektor-PDF (eigener PDF-Schreiber) oder direkt über den Browser:
     - Normalpapier mit 1, 2 (1 × 2), 6 (2 × 3) oder 8 (2 × 4) Motiven, Seitenrand und Abstand einstellbar, Schnittmarken und Schnittlinien
     - HERMA-Etikettenbögen 4428, 4252 (1 ×), 4628, 4249 (1 × 2), 4502 (2 × 3), 4626, 4426 (2 × 4); Maße aus den HERMA-Stanzvorlagen
-    - eigene Bogenformate (Spalten, Zeilen, Etikettmaße, Ränder, Abstände), gespeichert als Cookie bzw. bei lokal geöffneter Datei im localStorage
+    - eigene Bogenformate (Spalten, Zeilen, Etikettmaße, Ränder, Abstände), gespeichert nur im lokalen Browser-Speicher (localStorage), ohne Cookie
     - immer mindestens 5 mm freier Blattrand: Reicht ein Etikett näher an den Rand, werden alle Motive gleichmäßig eingerückt
     - automatisches Drehen um 90°, wenn das Motiv dadurch mindestens 15 % größer wird
   - Format „Passend zur Zelle“: Das Motiv füllt die Zelle im Druckbogen genau aus
