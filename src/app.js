@@ -1,6 +1,5 @@
 /* Schäublone-Generator – Anwendungslogik.
  * Alles läuft lokal im Browser: kein Upload, keine Netzwerkanfragen.
- * Lizenz: GNU GPL v2 oder neuer.
  */
 (function () {
   'use strict';
@@ -22,7 +21,7 @@
     bridges: false, bridgeWidth: 8,
     line1: 'Stasi 2.0', line2: '', line3: '',
     font: 'stardos', fit: true, size: 16, lineHeight: 1.1, tracking: 0,
-    textPos: 'below', gap: 3,
+    textPos: 'below', sideMode: 'rotated', rotDir: 'ccw', gap: 3,
     aspect: 'portrait', margin: 7,
     pngWidth: 2000, png1bit: true,
     remember: false
@@ -124,79 +123,126 @@
   // ------------------------------------------------------------------
   // Layout: Seite, Bildrahmen, Text
   // ------------------------------------------------------------------
-  function pathToD(path, dx, dy) {
-    var out = [], cmds = path.commands, c;
+  // Pfad eines opentype-Objekts als SVG-"d"; tf bildet lokale auf Seitenkoordinaten ab
+  function pathToD(path, tf) {
+    var out = [], cmds = path.commands, c, a, b, e;
     function f(v) { return (Math.round(v * 100) / 100).toString(); }
+    function P(x, y) { var q = tf(x, y); return f(q[0]) + ' ' + f(q[1]); }
     for (var i = 0; i < cmds.length; i++) {
       c = cmds[i];
       switch (c.type) {
-        case 'M': out.push('M' + f(c.x + dx) + ' ' + f(c.y + dy)); break;
-        case 'L': out.push('L' + f(c.x + dx) + ' ' + f(c.y + dy)); break;
-        case 'Q': out.push('Q' + f(c.x1 + dx) + ' ' + f(c.y1 + dy) + ' ' + f(c.x + dx) + ' ' + f(c.y + dy)); break;
-        case 'C': out.push('C' + f(c.x1 + dx) + ' ' + f(c.y1 + dy) + ' ' + f(c.x2 + dx) + ' ' + f(c.y2 + dy) + ' ' + f(c.x + dx) + ' ' + f(c.y + dy)); break;
+        case 'M': out.push('M' + P(c.x, c.y)); break;
+        case 'L': out.push('L' + P(c.x, c.y)); break;
+        case 'Q': out.push('Q' + P(c.x1, c.y1) + ' ' + P(c.x, c.y)); break;
+        case 'C': out.push('C' + P(c.x1, c.y1) + ' ' + P(c.x2, c.y2) + ' ' + P(c.x, c.y)); break;
         case 'Z': out.push('Z'); break;
       }
     }
     return out.join('');
   }
 
+  function isSide() { return S.textPos === 'left' || S.textPos === 'right'; }
+
+  // Textblock in lokalen Koordinaten aufbauen. Ergebnis: Zeilen aus Teilstücken
+  // (opentype-Pfad + Versatz) und Gesamtrahmen. "length" ist die Ausdehnung in
+  // Leserichtung, "thick" die Ausdehnung quer dazu (vor einer Drehung).
+  function buildText(font, texts, size, stacked) {
+    var lines = [], x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+    function addBox(bb, dx, dy) {
+      x1 = Math.min(x1, bb.x1 + dx); x2 = Math.max(x2, bb.x2 + dx);
+      y1 = Math.min(y1, bb.y1 + dy); y2 = Math.max(y2, bb.y2 + dy);
+    }
+    if (!stacked) {
+      var opts = { kerning: true, letterSpacing: S.tracking / 100 }, lh = size * S.lineHeight, row = 0;
+      texts.forEach(function (t) {
+        var p = font.getPath(t, 0, 0, size, opts), bb = p.getBoundingBox();
+        if (bb.isEmpty && bb.isEmpty()) return;
+        var dx = -(bb.x1 + bb.x2) / 2, dy = row * lh;
+        lines.push({ text: t, pieces: [{ path: p, dx: dx, dy: dy }] });
+        addBox(bb, dx, dy);
+        row++;
+      });
+      return { lines: lines, x1: x1, y1: y1, x2: x2, y2: y2, length: x2 - x1, thick: y2 - y1 };
+    }
+    // gestapelt: Buchstaben aufrecht untereinander, jede Zeile eine Spalte
+    var upm = font.unitsPerEm;
+    var capH = (font.tables.os2 && font.tables.os2.sCapHeight || upm * 0.7) / upm;
+    var step = size * (capH + 0.3 + S.tracking / 100);
+    var maxAdv = 0;
+    texts.forEach(function (t) {
+      Array.from(t).forEach(function (ch) { maxAdv = Math.max(maxAdv, font.charToGlyph(ch).advanceWidth || 0); });
+    });
+    var pitch = size * ((maxAdv / upm) * S.lineHeight + 0.2), col = 0;
+    texts.forEach(function (t) {
+      var pieces = [], cx = col * pitch, j = 0;
+      Array.from(t).forEach(function (ch) {
+        if (/\s/.test(ch)) { j += 0.6; return; }
+        var p = font.getPath(ch, 0, 0, size), bb = p.getBoundingBox();
+        if (!(bb.isEmpty && bb.isEmpty())) {
+          var dx = cx - (bb.x1 + bb.x2) / 2, dy = j * step;
+          pieces.push({ path: p, dx: dx, dy: dy });
+          addBox(bb, dx, dy);
+        }
+        j++;
+      });
+      if (pieces.length) { lines.push({ text: t, pieces: pieces }); col++; }
+    });
+    return { lines: lines, x1: x1, y1: y1, x2: x2, y2: y2, length: y2 - y1, thick: x2 - x1 };
+  }
+
   function computeLayout() {
     var W = PAGE_W, H = Math.round(W * (ASPECTS[S.aspect] || ASPECTS.portrait));
-    var m = S.margin * W / 100, cw = W - 2 * m;
+    var m = S.margin * W / 100, cw = W - 2 * m, chh = H - 2 * m;
     var font = getFont(S.font);
-    var opts = { kerning: true, letterSpacing: S.tracking / 100 };
     var texts = [S.line1, S.line2, S.line3].filter(function (t) { return t && t.trim(); });
-    var lines = [], size = 0, blockH = 0, gap = 0;
+    var side = isSide(), stacked = side && S.sideMode === 'stacked';
+    var rot = side && !stacked ? (S.rotDir === 'cw' ? 1 : -1) : 0;
+    var size = 0, block = null;
 
     if (texts.length) {
       if (S.fit) {
-        var maxw = 0;
-        texts.forEach(function (t) {
-          var bb = font.getPath(t, 0, 0, 100, opts).getBoundingBox();
-          maxw = Math.max(maxw, bb.x2 - bb.x1);
-        });
-        size = maxw > 0 ? cw / maxw * 100 : 100;
-        // Text darf nicht mehr als ~35 % der Seitenhöhe einnehmen
-        var capH = (font.tables.os2 && font.tables.os2.sCapHeight || font.unitsPerEm * 0.7) / font.unitsPerEm;
-        var estH = size * capH + (texts.length - 1) * size * S.lineHeight;
-        if (estH > H * 0.35) size *= H * 0.35 / estH;
+        var probe = buildText(font, texts, 100, stacked);
+        var target = side ? chh : cw, maxThick = side ? W * 0.35 : H * 0.35;
+        size = probe.length > 0 ? target / probe.length * 100 : 100;
+        if (probe.thick * size / 100 > maxThick) size = maxThick / probe.thick * 100;
       } else {
         size = S.size * W / 100;
       }
-      var lh = size * S.lineHeight, top = Infinity, bottom = -Infinity;
-      texts.forEach(function (t, i) {
-        var p = font.getPath(t, 0, i * lh, size, opts);
-        var bb = p.getBoundingBox();
-        if (bb.isEmpty && bb.isEmpty()) return;
-        lines.push({ text: t, path: p, bb: bb });
-        top = Math.min(top, bb.y1);
-        bottom = Math.max(bottom, bb.y2);
-      });
-      if (lines.length) {
-        blockH = bottom - top;
-        gap = S.gap * W / 100;
+      block = buildText(font, texts, size, stacked);
+      if (!block.lines.length) block = null;
+    }
+
+    // Drehung um 90°: im Uhrzeigersinn (x,y) → (−y, x), dagegen (x,y) → (y, −x)
+    function rotate(x, y) { return rot === 1 ? [-y, x] : rot === -1 ? [y, -x] : [x, y]; }
+    var bw = 0, bh = 0, bx1 = 0, by1 = 0;
+    if (block) {
+      var c1 = rotate(block.x1, block.y1), c2 = rotate(block.x2, block.y2);
+      bx1 = Math.min(c1[0], c2[0]); by1 = Math.min(c1[1], c2[1]);
+      bw = Math.abs(c2[0] - c1[0]); bh = Math.abs(c2[1] - c1[1]);
+    }
+    var gap = block ? S.gap * W / 100 : 0;
+    var ix = m, iy = m, iw = cw, ih = chh, tx = 0, ty = 0;
+    if (block) {
+      if (side) {
+        iw = Math.max(W * 0.2, cw - bw - gap);
+        if (S.textPos === 'left') { ix = W - m - iw; tx = m; }
+        else { ix = m; tx = ix + iw + gap; }
+        ty = m + (chh - bh) / 2;
+      } else {
+        ih = Math.max(H * 0.2, chh - bh - gap);
+        if (S.textPos === 'above') { iy = H - m - ih; ty = m; }
+        else { iy = m; ty = iy + ih + gap; }
+        tx = (W - bw) / 2;
       }
     }
 
-    var ix = m, iw = cw, iy, ih;
-    var minImgH = H * 0.2;
-    var avail = H - 2 * m - blockH - gap;
-    if (avail < minImgH) avail = minImgH;
-    var textTop;
-    if (!lines.length) {
-      iy = m; ih = H - 2 * m;
-    } else if (S.textPos === 'above') {
-      textTop = m;
-      iy = m + blockH + gap; ih = Math.max(minImgH, H - m - iy);
-    } else {
-      iy = m; ih = avail;
-      textTop = iy + ih + gap;
-    }
-
-    var textItems = lines.map(function (l, i) {
-      var dx = W / 2 - (l.bb.x1 + l.bb.x2) / 2;
-      var dy = textTop - top;
-      var d = pathToD(l.path, dx, dy);
+    var textItems = !block ? [] : block.lines.map(function (l) {
+      var d = l.pieces.map(function (pc) {
+        return pathToD(pc.path, function (x, y) {
+          var r = rotate(x + pc.dx, y + pc.dy);
+          return [r[0] - bx1 + tx, r[1] - by1 + ty];
+        });
+      }).join('');
       return { text: l.text, d: d, p2d: new Path2D(d) };
     });
 
@@ -502,16 +548,14 @@
     return cache.b;
   }
 
-  // Stufe C: Vektorisieren mit Potrace
+  // Stufe C: Vektorisieren (eigener Tracer, siehe tracer.js)
   function stageC(B, L) {
     var key = [cache.bKey, S.smooth, L.ix, L.iy, L.iw].join('|');
     if (cache.cKey === key) return cache.c;
     var scale = L.iw / B.w, layers = [];
     for (var k = 0; k < B.masks.length; k++) {
-      var curves = Potrace.trace(B.masks[k], B.w, B.h, {
-        turdsize: 2, alphamax: S.smooth, optcurve: true, opttolerance: 0.2, turnpolicy: 'minority'
-      });
-      var d = Potrace.toPathData(curves, scale, L.ix, L.iy, 2);
+      var curves = Tracer.trace(B.masks[k], B.w, B.h, { minArea: 2, tolerance: 0.6 });
+      var d = Tracer.toPathData(curves, { scale: scale, ox: L.ix, oy: L.iy, smooth: S.smooth, decimals: 2 });
       layers.push({ d: d, p2d: new Path2D(d), color: B.tones[k], count: curves.length });
     }
     cache.cKey = key;
@@ -1009,13 +1053,15 @@
       if (only && only.indexOf(key) < 0) return;
       o.textContent = FMT[key] ? FMT[key](v) : num(v, 1);
     });
+    function test(cond) {
+      var m = /^(\w+)>=(\d+)$/.exec(cond), eq = /^(\w+)=([\w|]+)$/.exec(cond);
+      if (m) return Number(S[m[1]]) >= Number(m[2]);
+      if (eq) return eq[2].split('|').indexOf(String(S[eq[1]])) >= 0;
+      if (cond.charAt(0) === '!') return !S[cond.slice(1)];
+      return !!S[cond];
+    }
     $all('[data-show]').forEach(function (el) {
-      var cond = el.dataset.show, show;
-      var m = /^(\w+)>=(\d+)$/.exec(cond);
-      if (m) show = Number(S[m[1]]) >= Number(m[2]);
-      else if (cond.charAt(0) === '!') show = !S[cond.slice(1)];
-      else show = !!S[cond];
-      el.hidden = !show;
+      el.hidden = !el.dataset.show.split('&').every(test);
     });
   }
 

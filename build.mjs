@@ -23,7 +23,7 @@ let html = read('src/index.html');
 const parts = {
   'style.css': read('src/style.css'),
   'vendor/opentype.min.js': safe(read('vendor/opentype.min.js').replace(/\/\/# sourceMappingURL=.*$/gm, '')),
-  'vendor/potrace.js': safe(read('vendor/potrace.js')),
+  'tracer.js': safe(read('src/tracer.js')),
   'fonts': fontJs,
   'app.js': safe(read('src/app.js')),
 };

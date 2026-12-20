@@ -16,11 +16,12 @@ Eine Web-App in **einer einzigen HTML-Datei**: Sie macht aus einem Porträtfoto 
 - Ausschnitt: Verschieben (Ziehen bzw. Pfeiltasten), Zoomen (Mausrad, Zwei-Finger-Geste, Regler, +/−), Drehen
 - Schwellwert (auch automatisch nach Otsu), Helligkeit, Kontrast, Glättung vor dem Schwellwert, Flecken entfernen, Detailgrad, Kurvenglättung, Invertieren
 - Live-Vorschau: sofort als Raster, nach kurzer Pause als Vektor (entspricht dem Export)
-- Text: 1 bis 3 Zeilen, drei OFL-Schablonenschriften, auf Breite einpassen oder feste Größe, Zeilenabstand, Laufweite, Position unter oder über dem Bild
+- Text: 1 bis 3 Zeilen, drei OFL-Schablonenschriften, an Bildgröße einpassen oder feste Größe, Zeilenabstand, Laufweite
+- Textposition: unter oder über dem Bild, oder links bzw. rechts daneben – dort wahlweise um 90° gedreht (im oder gegen den Uhrzeigersinn) oder mit Buchstaben untereinander
 - Formate: Hochformat 3:4, A4, quadratisch; Rand einstellbar
 - Export:
   - **PNG** von 1000 bis 6000 px Breite, optional als reine Flächen ohne Kantenglättung
-  - **SVG** mit Potrace-Vektorisierung, Text als Pfade, Bild und Text als getrennte Inkscape-Ebenen
+  - **SVG**: Vektorisierung mit eigenem Tracer, Text als Pfade, Bild und Text als getrennte Inkscape-Ebenen
   - **Druckansicht A4**
 - Nice-to-have:
   - automatische **Stege** für eingeschlossene Inseln (kürzester Weg zum Rand), damit sich die Vorlage als Sprühschablone schneiden lässt
@@ -36,9 +37,9 @@ node build.mjs
 
 ## Lizenzen
 
-- Generator: GNU GPL v2 oder neuer (`LICENSE`), bedingt durch den eingebetteten Potrace-Port
-- Potrace © Peter Selinger; JavaScript-Port von kilobtye (GPL), angepasst in `vendor/potrace.js`
-- opentype.js © Frederik De Bleser, MIT (`vendor/opentype.LICENSE`)
-- Schriften Allerta Stencil, Stardos Stencil, Saira Stencil One: SIL Open Font License 1.1 (`fonts/OFL-*.txt`)
+- Generator: Lizenz noch nicht festgelegt
+- Eingebettete Fremdkomponenten (deren Hinweise müssen erhalten bleiben):
+  - opentype.js © Frederik De Bleser, MIT-Lizenz (`vendor/opentype.LICENSE`)
+  - Schriften Allerta Stencil, Stardos Stencil, Saira Stencil One: SIL Open Font License 1.1 (`fonts/OFL-*.txt`)
 
 **Recht am eigenen Bild beachten – Fotos anderer Personen nur mit Einwilligung bzw. im Rahmen von Satire/Zeitgeschichte veröffentlichen.**
