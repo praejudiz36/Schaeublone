@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; font-src 'none'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Schäublone-Generator</title>
+<link rel="icon" href="data:,">
+<style>
+/*INLINE:style.css*/
+</style>
+</head>
+<body>
+<header class="top">
+  <h1><span class="logo">Schäublone</span>-Generator</h1>
+  <p class="claim">Porträt rein, Schablone raus. Alles bleibt in deinem Browser.</p>
+</header>
+
+<main class="app">
+  <section class="preview" aria-label="Vorschau">
+    <div class="stage" id="stage">
+      <canvas id="view" tabindex="0" aria-label="Vorschau. Ziehen verschiebt das Foto, Mausrad oder zwei Finger zoomen. Pfeiltasten verschieben, Plus und Minus zoomen."></canvas>
+      <div class="busy" id="busy" hidden>rechne …</div>
+    </div>
+    <p class="hint" id="hint">Foto ziehen zum Verschieben · Mausrad / zwei Finger zum Zoomen</p>
+    <div class="quick">
+      <label class="btn primary"><input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden>Foto wählen …</label>
+      <button type="button" class="btn" id="btnPng">PNG speichern</button>
+      <button type="button" class="btn" id="btnSvg">SVG speichern</button>
+    </div>
+  </section>
+
+  <section class="controls" aria-label="Einstellungen">
+
+    <details open>
+      <summary>Foto &amp; Ausschnitt</summary>
+      <div class="row">
+        <label for="zoom">Zoom</label>
+        <input type="range" id="zoom" data-key="zoom" min="0.3" max="6" step="0.01">
+        <output data-out="zoom"></output>
+      </div>
+      <div class="row">
+        <label for="rotate">Drehen</label>
+        <input type="range" id="rotate" data-key="rotate" min="-45" max="45" step="0.5">
+        <output data-out="rotate"></output>
+      </div>
+      <div class="row check">
+        <label><input type="checkbox" data-key="ghost"> Foto beim Ausrichten einblenden</label>
+      </div>
+      <div class="buttons">
+        <button type="button" class="btn small" id="btnCenter">Ausschnitt zurücksetzen</button>
+        <button type="button" class="btn small" id="btnClear">Foto entfernen</button>
+      </div>
+    </details>
+
+    <details open>
+      <summary>Schwarzweiß</summary>
+      <div class="row">
+        <label for="threshold">Schwellwert</label>
+        <input type="range" id="threshold" data-key="threshold" min="1" max="254" step="1">
+        <output data-out="threshold"></output>
+      </div>
+      <div class="buttons"><button type="button" class="btn small" id="btnAuto">Schwellwert automatisch</button></div>
+      <div class="row">
+        <label for="brightness">Helligkeit</label>
+        <input type="range" id="brightness" data-key="brightness" min="-100" max="100" step="1">
+        <output data-out="brightness"></output>
+      </div>
+      <div class="row">
+        <label for="contrast">Kontrast</label>
+        <input type="range" id="contrast" data-key="contrast" min="-100" max="100" step="1">
+        <output data-out="contrast"></output>
+      </div>
+      <div class="row">
+        <label for="blur">Glättung</label>
+        <input type="range" id="blur" data-key="blur" min="0" max="30" step="0.5">
+        <output data-out="blur"></output>
+      </div>
+      <div class="row">
+        <label for="despeckle">Flecken entfernen</label>
+        <input type="range" id="despeckle" data-key="despeckle" min="0" max="30" step="0.5">
+        <output data-out="despeckle"></output>
+      </div>
+      <div class="row">
+        <label for="detail">Detailgrad</label>
+        <input type="range" id="detail" data-key="detail" min="250" max="1600" step="10">
+        <output data-out="detail"></output>
+      </div>
+      <div class="row">
+        <label for="smooth">Kurven&shy;glättung</label>
+        <input type="range" id="smooth" data-key="smooth" min="0" max="1.33" step="0.01">
+        <output data-out="smooth"></output>
+      </div>
+      <div class="row check">
+        <label><input type="checkbox" data-key="invert"> Invertieren</label>
+      </div>
+      <div class="row">
+        <label for="levels">Tonstufen</label>
+        <select id="levels" data-key="levels">
+          <option value="1">1 – reines Schwarzweiß</option>
+          <option value="2">2 – Schwarz + Grau</option>
+          <option value="3">3 – Schwarz + 2 Grautöne</option>
+        </select>
+      </div>
+      <div class="row" data-show="levels>=2">
+        <label for="t2">Schwelle Grau 1</label>
+        <input type="range" id="t2" data-key="t2" min="2" max="254" step="1">
+        <output data-out="t2"></output>
+      </div>
+      <div class="row" data-show="levels>=3">
+        <label for="t3">Schwelle Grau 2</label>
+        <input type="range" id="t3" data-key="t3" min="3" max="254" step="1">
+        <output data-out="t3"></output>
+      </div>
+    </details>
+
+    <details>
+      <summary>Schablone (Stege)</summary>
+      <div class="row check">
+        <label><input type="checkbox" data-key="bridges"> Automatische Stege für Inseln</label>
+      </div>
+      <p class="note">Weiße Inseln, die ganz von Schwarz umschlossen sind, fielen beim Ausschneiden heraus. Mit Stegen wird jede Insel über den kürzesten Weg mit dem Rand verbunden.</p>
+      <div class="row" data-show="bridges">
+        <label for="bridgeWidth">Stegbreite</label>
+        <input type="range" id="bridgeWidth" data-key="bridgeWidth" min="2" max="30" step="0.5">
+        <output data-out="bridgeWidth"></output>
+      </div>
+      <p class="note strong" id="bridgeInfo" data-show="bridges"></p>
+    </details>
+
+    <details open>
+      <summary>Text</summary>
+      <div class="row text"><label for="line1">Zeile 1</label><input type="text" id="line1" data-key="line1" maxlength="60" autocomplete="off" spellcheck="false"></div>
+      <div class="row text"><label for="line2">Zeile 2</label><input type="text" id="line2" data-key="line2" maxlength="60" autocomplete="off" spellcheck="false" placeholder="(leer)"></div>
+      <div class="row text"><label for="line3">Zeile 3</label><input type="text" id="line3" data-key="line3" maxlength="60" autocomplete="off" spellcheck="false" placeholder="(leer)"></div>
+      <div class="row">
+        <label for="font">Schrift</label>
+        <select id="font" data-key="font">
+          <option value="stardos">Stardos Stencil</option>
+          <option value="allerta">Allerta Stencil</option>
+          <option value="saira">Saira Stencil One</option>
+        </select>
+      </div>
+      <div class="row check">
+        <label><input type="checkbox" data-key="fit"> Text auf Bildbreite einpassen</label>
+      </div>
+      <div class="row" data-show="!fit">
+        <label for="size">Größe</label>
+        <input type="range" id="size" data-key="size" min="3" max="40" step="0.5">
+        <output data-out="size"></output>
+      </div>
+      <div class="row">
+        <label for="lineHeight">Zeilenabstand</label>
+        <input type="range" id="lineHeight" data-key="lineHeight" min="0.7" max="2" step="0.01">
+        <output data-out="lineHeight"></output>
+      </div>
+      <div class="row">
+        <label for="tracking">Laufweite</label>
+        <input type="range" id="tracking" data-key="tracking" min="-10" max="40" step="0.5">
+        <output data-out="tracking"></output>
+      </div>
+      <div class="row">
+        <label for="textPos">Position</label>
+        <select id="textPos" data-key="textPos">
+          <option value="below">unter dem Bild</option>
+          <option value="above">über dem Bild</option>
+        </select>
+      </div>
+      <div class="row">
+        <label for="gap">Abstand zum Bild</label>
+        <input type="range" id="gap" data-key="gap" min="0" max="15" step="0.25">
+        <output data-out="gap"></output>
+      </div>
+    </details>
+
+    <details>
+      <summary>Layout</summary>
+      <div class="row">
+        <label for="aspect">Format</label>
+        <select id="aspect" data-key="aspect">
+          <option value="portrait">Hochformat 3 : 4</option>
+          <option value="a4">Hochformat A4 (1 : √2)</option>
+          <option value="square">Quadratisch 1 : 1</option>
+        </select>
+      </div>
+      <div class="row">
+        <label for="margin">Rand</label>
+        <input type="range" id="margin" data-key="margin" min="0" max="20" step="0.25">
+        <output data-out="margin"></output>
+      </div>
+    </details>
+
+    <details open>
+      <summary>Export</summary>
+      <div class="row">
+        <label for="pngWidth">PNG-Breite</label>
+        <select id="pngWidth" data-key="pngWidth">
+          <option value="1000">1000 px</option>
+          <option value="2000">2000 px</option>
+          <option value="3000">3000 px</option>
+          <option value="4000">4000 px</option>
+          <option value="6000">6000 px</option>
+        </select>
+      </div>
+      <p class="note" id="pngInfo"></p>
+      <div class="row check">
+        <label><input type="checkbox" data-key="png1bit"> Reine Flächen ohne Graustufen-Kanten (1 Bit)</label>
+      </div>
+      <div class="buttons">
+        <button type="button" class="btn" id="btnPng2">PNG speichern</button>
+        <button type="button" class="btn" id="btnSvg2">SVG speichern</button>
+        <button type="button" class="btn" id="btnPrint">Drucken (A4)</button>
+      </div>
+      <p class="note">Das SVG enthält Bild und Text als getrennte Ebenen (Gruppen) mit Pfaden; es öffnet sich direkt in Inkscape.</p>
+    </details>
+
+    <details>
+      <summary>Einstellungen</summary>
+      <div class="row check">
+        <label><input type="checkbox" data-key="remember"> Einstellungen in diesem Browser merken</label>
+      </div>
+      <p class="note">Gespeichert werden nur Reglerwerte und Text im lokalen Speicher (localStorage) des Browsers, nie das Foto.</p>
+      <div class="buttons"><button type="button" class="btn small" id="btnReset">Alles zurücksetzen</button></div>
+    </details>
+  </section>
+</main>
+
+<footer class="foot">
+  <p class="legal"><strong>Recht am eigenen Bild beachten – Fotos anderer Personen nur mit Einwilligung bzw. im Rahmen von Satire/Zeitgeschichte veröffentlichen.</strong></p>
+  <p>Datenschutz: Das Foto verlässt dein Gerät nicht. Kein Upload, kein Server, kein Tracking. Diese Seite lädt nichts nach und funktioniert offline.</p>
+  <details class="licenses">
+    <summary>Lizenzen &amp; Quellen</summary>
+    <ul>
+      <li>Schriften: Allerta Stencil (© Matt McInerney), Stardos Stencil (© Vernon Adams), Saira Stencil One (© Omnibus-Type) – jeweils SIL Open Font License 1.1.</li>
+      <li>Vektorisierung: Potrace © Peter Selinger, JavaScript-Port von kilobtye – GNU GPL.</li>
+      <li>Schrift als Pfade: opentype.js © Frederik De Bleser – MIT-Lizenz.</li>
+      <li>Dieser Generator steht unter der GNU GPL v2 oder neuer.</li>
+    </ul>
+  </details>
+</footer>
+
+<div id="printArea" aria-hidden="true"></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+/*INLINE:vendor/opentype.min.js*/
+</script>
+<script>
+/*INLINE:vendor/potrace.js*/
+</script>
+<script>
+/*INLINE:fonts*/
+</script>
+<script>
+/*INLINE:app.js*/
+</script>
+</body>
+</html>
