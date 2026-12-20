@@ -1,6 +1,6 @@
 # Nachweise mit Zeitstempel
 
-Qualifizierte Zeitstempel nach RFC 3161 von FreeTSA (https://freetsa.org), Hashverfahren SHA-512.
+Zeitstempel nach RFC 3161 von FreeTSA (https://freetsa.org), Hashverfahren SHA-512. FreeTSA ist kein qualifizierter Vertrauensdiensteanbieter im Sinne der eIDAS-Verordnung.
 
 | Datei | Inhalt | Zeitstempel (UTC) | Serien-Nr. |
 |---|---|---|---|
