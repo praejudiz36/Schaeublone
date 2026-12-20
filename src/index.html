@@ -201,6 +201,7 @@
           <option value="portrait">Hochformat 3 : 4</option>
           <option value="a4">Hochformat A4 (1 : √2)</option>
           <option value="square">Quadratisch 1 : 1</option>
+          <option value="sheet">Passend zur Zelle im Druckbogen</option>
         </select>
       </div>
       <div class="row">
@@ -229,9 +230,46 @@
       <div class="buttons">
         <button type="button" class="btn" id="btnPng2">PNG speichern</button>
         <button type="button" class="btn" id="btnSvg2">SVG speichern</button>
-        <button type="button" class="btn" id="btnPrint">Drucken (A4)</button>
       </div>
       <p class="note">Das SVG enthält Bild und Text als getrennte Ebenen (Gruppen) mit Pfaden; es öffnet sich direkt in Inkscape.</p>
+    </details>
+
+    <details open>
+      <summary>Druckbogen (A4) zum Selbstdrucken</summary>
+      <canvas id="sheetView" class="sheet-view" width="210" height="297" aria-label="Vorschau des Druckbogens"></canvas>
+      <div class="row">
+        <label for="sheetGrid">Raster</label>
+        <select id="sheetGrid" data-key="sheetGrid">
+          <option value="1x1">1 Bild pro Blatt</option>
+          <option value="2x3">6 Bilder (2 × 3)</option>
+          <option value="2x4">8 Bilder (2 × 4)</option>
+        </select>
+      </div>
+      <div class="row">
+        <label for="sheetMargin">Seitenrand</label>
+        <input type="range" id="sheetMargin" data-key="sheetMargin" min="3" max="20" step="0.5">
+        <output data-out="sheetMargin"></output>
+      </div>
+      <div class="row">
+        <label for="sheetGap">Abstand</label>
+        <input type="range" id="sheetGap" data-key="sheetGap" min="0" max="10" step="0.5">
+        <output data-out="sheetGap"></output>
+      </div>
+      <div class="row check">
+        <label><input type="checkbox" data-key="sheetRotate"> Bild um 90° drehen, wenn es so größer wird</label>
+      </div>
+      <div class="row check">
+        <label><input type="checkbox" data-key="cropMarks"> Schnittmarken am Rand</label>
+      </div>
+      <div class="row check">
+        <label><input type="checkbox" data-key="cutLines"> Schnittlinien zwischen den Bildern (hellgrau)</label>
+      </div>
+      <p class="note strong" id="sheetInfo"></p>
+      <div class="buttons">
+        <button type="button" class="btn" id="btnSheetPdf">Bogen als PDF</button>
+        <button type="button" class="btn" id="btnPrint">Bogen drucken</button>
+      </div>
+      <p class="note">Beim Drucken „Tatsächliche Größe“ bzw. „100 %“ wählen, nicht „An Seite anpassen“. Die meisten Heimdrucker brauchen mindestens 4–5 mm Seitenrand.</p>
     </details>
 
     <details>

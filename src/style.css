@@ -143,6 +143,11 @@ input[type="text"]:focus, select:focus { outline: 2px solid var(--ink); outline-
 }
 
 #printArea { display: none; }
+.sheet-view {
+  display: block; margin: 4px auto 10px;
+  width: 150px; height: 212px;
+  background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.25);
+}
 
 @media (max-width: 860px) {
   .app { grid-template-columns: 1fr; padding: 12px; gap: 14px; }
@@ -156,7 +161,7 @@ input[type="text"]:focus, select:focus { outline: 2px solid var(--ink); outline-
 }
 
 @media print {
-  @page { size: A4 portrait; margin: 10mm; }
+  @page { size: A4 portrait; margin: 0; }
   body { background: #fff; }
   body > *:not(#printArea) { display: none !important; }
   #printArea {
@@ -164,5 +169,5 @@ input[type="text"]:focus, select:focus { outline: 2px solid var(--ink); outline-
     justify-content: center; align-items: flex-start;
     width: 100%;
   }
-  #printArea svg { display: block; width: 190mm; height: auto; max-height: 277mm; }
+  #printArea svg { display: block; width: 210mm; height: 297mm; }
 }

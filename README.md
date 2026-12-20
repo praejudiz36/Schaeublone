@@ -22,7 +22,8 @@ Eine Web-App in **einer einzigen HTML-Datei**: Sie macht aus einem Porträtfoto 
 - Export:
   - **PNG** von 1000 bis 6000 px Breite, optional als reine Flächen ohne Kantenglättung
   - **SVG**: Vektorisierung mit eigenem Tracer, Text als Pfade, Bild und Text als getrennte Inkscape-Ebenen
-  - **Druckansicht A4**
+  - **Druckbogen A4 zum Selbstdrucken**: 1, 6 (2 × 3) oder 8 (2 × 4) Motive pro Blatt, Seitenrand und Abstand einstellbar, Schnittmarken und Schnittlinien, automatisches Drehen um 90°, wenn das Motiv dadurch deutlich größer wird; als Vektor-PDF (eigener PDF-Schreiber, Graustufen) oder direkt über den Browser drucken
+  - Format „Passend zur Zelle“: Das Motiv füllt die Zelle im Druckbogen genau aus
 - Nice-to-have:
   - automatische **Stege** für eingeschlossene Inseln (kürzester Weg zum Rand), damit sich die Vorlage als Sprühschablone schneiden lässt
   - **Tonstufen** für Graustufen-Poster mit 2 oder 3 Tönen (gestapelte Ebenen)

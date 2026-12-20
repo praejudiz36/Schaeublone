@@ -24,6 +24,7 @@
     textPos: 'below', sideMode: 'rotated', rotDir: 'ccw', gap: 3,
     aspect: 'portrait', margin: 7,
     pngWidth: 2000, png1bit: true,
+    sheetGrid: '2x3', sheetMargin: 8, sheetGap: 0, sheetRotate: true, cropMarks: true, cutLines: false,
     remember: false
   };
   // nicht dauerhaft speichern (fotobezogen)
@@ -40,7 +41,9 @@
     rotate: function (v) { return v.toFixed(1) + '°'; },
     lineHeight: function (v) { return v.toFixed(2); },
     smooth: function (v) { return v.toFixed(2); },
-    detail: function (v) { return String(v); }
+    detail: function (v) { return String(v); },
+    sheetMargin: function (v) { return num(v, 1) + ' mm'; },
+    sheetGap: function (v) { return num(v, 1) + ' mm'; }
   };
 
   var S = {};
@@ -141,6 +144,88 @@
     return out.join('');
   }
 
+  // ------------------------------------------------------------------
+  // Druckbogen A4: Zellen-Geometrie (Maße in mm, Ursprung oben links)
+  // ------------------------------------------------------------------
+  var SHEET_W = 210, SHEET_H = 297;
+  var ROTATE_GAIN = 1.15;   // nur drehen, wenn das Motiv dadurch mindestens 15 % größer wird
+  var GRIDS = { '1x1': [1, 1], '2x3': [2, 3], '2x4': [2, 4] };
+
+  function sheetCells() {
+    var g = GRIDS[S.sheetGrid] || GRIDS['2x3'], cols = g[0], rows = g[1];
+    var m = S.sheetMargin, gap = S.sheetGap;
+    var cw = (SHEET_W - 2 * m - (cols - 1) * gap) / cols;
+    var ch = (SHEET_H - 2 * m - (rows - 1) * gap) / rows;
+    return { cols: cols, rows: rows, m: m, gap: gap, cw: cw, ch: ch };
+  }
+
+  // Seitenverhältnis (Höhe/Breite) des Motivs
+  function aspectRatio() {
+    if (S.aspect === 'sheet') {
+      var c = sheetCells(), r = c.ch / c.cw;
+      // deutlich quer liegende Zellen werden (mit Drehoption) mit einem Hochformat-Motiv gedreht befüllt
+      return S.sheetRotate && r < 1 / ROTATE_GAIN ? 1 / r : r;
+    }
+    return ASPECTS[S.aspect] || ASPECTS.portrait;
+  }
+
+  function designMM() {
+    if (S.aspect === 'sheet') {
+      var c = sheetCells(), r = aspectRatio(), w = r * c.cw > c.ch + 0.01 ? c.ch : c.cw;
+      return [Math.round(w * 100) / 100, Math.round(w * r * 100) / 100];
+    }
+    return ASPECT_MM[S.aspect] || ASPECT_MM.portrait;
+  }
+
+  // Platzierung des Motivs (L.W × L.H Einheiten) in jeder Zelle
+  function sheetGeometry(L) {
+    var c = sheetCells();
+    var s0 = Math.min(c.cw / L.W, c.ch / L.H), s1 = Math.min(c.cw / L.H, c.ch / L.W);
+    var rot = S.sheetRotate && s1 > s0 * ROTATE_GAIN;
+    var s = rot ? s1 : s0;
+    var w = (rot ? L.H : L.W) * s, h = (rot ? L.W : L.H) * s;
+    var cells = [];
+    for (var r = 0; r < c.rows; r++) {
+      for (var k = 0; k < c.cols; k++) {
+        var cx = c.m + k * (c.cw + c.gap), cy = c.m + r * (c.ch + c.gap);
+        cells.push({ cx: cx, cy: cy, x: cx + (c.cw - w) / 2, y: cy + (c.ch - h) / 2 });
+      }
+    }
+    c.s = s; c.rot = rot; c.w = w; c.h = h; c.cells = cells; c.L = L;
+    return c;
+  }
+
+  // Schnittmarken und -linien (Liste von Strecken in mm)
+  function sheetMarks(G) {
+    var xs = [], ys = [], marks = [], lines = [], i;
+    for (i = 0; i < G.cols; i++) {
+      var x0 = G.m + i * (G.cw + G.gap);
+      xs.push(x0, x0 + G.cw);
+    }
+    for (i = 0; i < G.rows; i++) {
+      var y0 = G.m + i * (G.ch + G.gap);
+      ys.push(y0, y0 + G.ch);
+    }
+    function uniq(a) { return a.filter(function (v, j) { return a.findIndex(function (u) { return Math.abs(u - v) < 0.01; }) === j; }); }
+    xs = uniq(xs); ys = uniq(ys);
+    var off = 1, len = Math.min(5, G.m - 1.5);
+    if (S.cropMarks && len > 0.8) {
+      xs.forEach(function (x) {
+        marks.push([x, G.m - off - len, x, G.m - off]);
+        marks.push([x, SHEET_H - G.m + off, x, SHEET_H - G.m + off + len]);
+      });
+      ys.forEach(function (y) {
+        marks.push([G.m - off - len, y, G.m - off, y]);
+        marks.push([SHEET_W - G.m + off, y, SHEET_W - G.m + off + len, y]);
+      });
+    }
+    if (S.cutLines) {
+      xs.forEach(function (x) { if (x > G.m + 0.01 && x < SHEET_W - G.m - 0.01) lines.push([x, G.m, x, SHEET_H - G.m]); });
+      ys.forEach(function (y) { if (y > G.m + 0.01 && y < SHEET_H - G.m - 0.01) lines.push([G.m, y, SHEET_W - G.m, y]); });
+    }
+    return { marks: marks, lines: lines };
+  }
+
   function isSide() { return S.textPos === 'left' || S.textPos === 'right'; }
 
   // Textblock in lokalen Koordinaten aufbauen. Ergebnis: Zeilen aus Teilstücken
@@ -191,7 +276,7 @@
   }
 
   function computeLayout() {
-    var W = PAGE_W, H = Math.round(W * (ASPECTS[S.aspect] || ASPECTS.portrait));
+    var W = PAGE_W, H = Math.round(W * aspectRatio());
     var m = S.margin * W / 100, cw = W - 2 * m, chh = H - 2 * m;
     var font = getFont(S.font);
     var texts = [S.line1, S.line2, S.line3].filter(function (t) { return t && t.trim(); });
@@ -631,6 +716,7 @@
       }
     }
     drawPage(vctx, L, k, { vector: showVector ? C : null, raster: B });
+    renderSheetPreview(L, showVector ? C : null, B);
 
     if (!img) drawPlaceholder(L, k);
     if (img && dragging && S.ghost) {
@@ -774,7 +860,7 @@
   }
 
   function setEnabled() {
-    ['#btnPng', '#btnSvg', '#btnPng2', '#btnSvg2', '#btnPrint', '#btnAuto', '#btnClear', '#btnCenter'].forEach(function (s) {
+    ['#btnPng', '#btnSvg', '#btnPng2', '#btnSvg2', '#btnPrint', '#btnSheetPdf', '#btnAuto', '#btnClear', '#btnCenter'].forEach(function (s) {
       $(s).disabled = !img;
     });
     $('#hint').textContent = img
@@ -985,7 +1071,7 @@
   }
 
   function buildSVG(forPrint) {
-    var R = ensureAll(), L = R.L, mm = ASPECT_MM[S.aspect] || ASPECT_MM.portrait;
+    var R = ensureAll(), L = R.L, mm = designMM();
     var names = TONES[R.C.layers.length].length === 1 ? ['Schwarz'] :
       R.C.layers.length === 2 ? ['Schwarz', 'Grau'] : ['Schwarz', 'Dunkelgrau', 'Hellgrau'];
     var fontName = FONT_DATA[S.font] ? FONT_DATA[S.font].name : '';
@@ -1021,14 +1107,194 @@
     });
   }
 
-  function printA4() {
+  // Motiv-Inhalt ohne Hintergrund als SVG-Elemente (für den Bogen)
+  function motifSVG(R) {
+    var out = [];
+    for (var i = R.C.layers.length - 1; i >= 0; i--) {
+      out.push('<path fill="' + R.C.layers[i].color + '" fill-rule="evenodd" d="' + R.C.layers[i].d + '"/>');
+    }
+    R.L.text.forEach(function (t) { out.push('<path fill="#000000" d="' + t.d + '"/>'); });
+    return out.join('\n');
+  }
+
+  function f2(v) { return (Math.round(v * 1000) / 1000).toString(); }
+
+  function buildSheetSVG() {
+    var R = ensureAll(), G = sheetGeometry(R.L), M = sheetMarks(G), out = [];
+    out.push('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1"' +
+      ' width="210mm" height="297mm" viewBox="0 0 210 297">');
+    out.push('<defs><g id="motiv">' + motifSVG(R) + '</g></defs>');
+    G.cells.forEach(function (c) {
+      var tf = G.rot
+        ? 'translate(' + f2(c.x + R.L.H * G.s) + ' ' + f2(c.y) + ') rotate(90) scale(' + f2(G.s) + ')'
+        : 'translate(' + f2(c.x) + ' ' + f2(c.y) + ') scale(' + f2(G.s) + ')';
+      out.push('<use href="#motiv" xlink:href="#motiv" transform="' + tf + '"/>');
+    });
+    M.lines.forEach(function (l) {
+      out.push('<line x1="' + f2(l[0]) + '" y1="' + f2(l[1]) + '" x2="' + f2(l[2]) + '" y2="' + f2(l[3]) +
+        '" stroke="#b0b0b0" stroke-width="0.2" stroke-dasharray="1.5 1.5"/>');
+    });
+    M.marks.forEach(function (l) {
+      out.push('<line x1="' + f2(l[0]) + '" y1="' + f2(l[1]) + '" x2="' + f2(l[2]) + '" y2="' + f2(l[3]) +
+        '" stroke="#000000" stroke-width="0.15"/>');
+    });
+    out.push('</svg>');
+    return out.join('\n');
+  }
+
+  function printSheet() {
     withBusy(function () {
       var area = $('#printArea');
-      area.innerHTML = buildSVG(true);
+      area.innerHTML = buildSheetSVG();
       var done = function () { area.innerHTML = ''; window.removeEventListener('afterprint', done); };
       window.addEventListener('afterprint', done);
       window.print();
     });
+  }
+
+  // ---------- PDF (eigener, minimaler Schreiber: Vektorpfade in Graustufen) ----------
+
+  // SVG-Pfad (M, L, C, Q, Z, absolute Koordinaten) → PDF-Pfadoperatoren
+  function svgPathToPdf(d) {
+    var tokens = d.match(/[MLCQZ]|-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || [], out = [], i = 0, cmd = '', cx = 0, cy = 0;
+    function n() { return parseFloat(tokens[i++]); }
+    while (i < tokens.length) {
+      var t = tokens[i];
+      if (/^[MLCQZ]$/i.test(t)) { cmd = t.toUpperCase(); i++; if (cmd === 'Z') { out.push('h'); continue; } }
+      if (cmd === 'M') { cx = n(); cy = n(); out.push(f2(cx) + ' ' + f2(cy) + ' m'); cmd = 'L'; }
+      else if (cmd === 'L') { cx = n(); cy = n(); out.push(f2(cx) + ' ' + f2(cy) + ' l'); }
+      else if (cmd === 'C') {
+        var a = n(), b = n(), c = n(), e = n(); cx = n(); cy = n();
+        out.push(f2(a) + ' ' + f2(b) + ' ' + f2(c) + ' ' + f2(e) + ' ' + f2(cx) + ' ' + f2(cy) + ' c');
+      } else if (cmd === 'Q') {
+        var qx = n(), qy = n(), x = n(), y = n();
+        out.push(f2(cx + 2 / 3 * (qx - cx)) + ' ' + f2(cy + 2 / 3 * (qy - cy)) + ' ' +
+          f2(x + 2 / 3 * (qx - x)) + ' ' + f2(y + 2 / 3 * (qy - y)) + ' ' + f2(x) + ' ' + f2(y) + ' c');
+        cx = x; cy = y;
+      } else { i++; }
+    }
+    return out.join('\n');
+  }
+
+  function grayOf(hex) { return parseInt(hex.substr(1, 2), 16) / 255; }
+
+  function deflate(str) {
+    if (typeof CompressionStream === 'undefined') return Promise.resolve(null);
+    try {
+      var cs = new CompressionStream('deflate');
+      var stream = new Blob([str]).stream().pipeThrough(cs);
+      return new Response(stream).arrayBuffer().then(function (b) { return new Uint8Array(b); }, function () { return null; });
+    } catch (e) { return Promise.resolve(null); }
+  }
+
+  function pdfHexString(str) {
+    var h = 'FEFF';
+    for (var i = 0; i < str.length; i++) h += ('000' + str.charCodeAt(i).toString(16)).slice(-4).toUpperCase();
+    return '<' + h + '>';
+  }
+
+  function buildSheetPDF() {
+    var R = ensureAll(), L = R.L, G = sheetGeometry(L), M = sheetMarks(G), k = 72 / 25.4;
+    // Motiv als Form-XObject (Koordinaten in Motiv-Einheiten, y nach unten)
+    var motif = [];
+    for (var i = R.C.layers.length - 1; i >= 0; i--) {
+      motif.push(f2(grayOf(R.C.layers[i].color)) + ' g', svgPathToPdf(R.C.layers[i].d), 'f*');
+    }
+    if (L.text.length) {
+      motif.push('0 g');
+      L.text.forEach(function (t) { motif.push(svgPathToPdf(t.d)); });
+      motif.push('f');
+    }
+    var page = [];
+    G.cells.forEach(function (c) {
+      var ks = k * G.s, top = k * (SHEET_H - c.y);
+      var mtx = G.rot ? [0, -ks, -ks, 0, k * (c.x + L.H * G.s), top] : [ks, 0, 0, -ks, k * c.x, top];
+      page.push('q ' + mtx.map(f2).join(' ') + ' cm /M0 Do Q');
+    });
+    function seg(l) { return f2(k * l[0]) + ' ' + f2(k * (SHEET_H - l[1])) + ' m ' + f2(k * l[2]) + ' ' + f2(k * (SHEET_H - l[3])) + ' l S'; }
+    if (M.lines.length) page.push('q 0.69 G 0.57 w [4.25 4.25] 0 d', M.lines.map(seg).join('\n'), 'Q');
+    if (M.marks.length) page.push('q 0 G 0.43 w', M.marks.map(seg).join('\n'), 'Q');
+
+    var motifStr = motif.join('\n'), pageStr = page.join('\n');
+    var title = [S.line1, S.line2, S.line3].filter(Boolean).join(' / ') || 'Schäublone';
+    return Promise.all([deflate(motifStr), deflate(pageStr)]).then(function (z) {
+      var enc = new TextEncoder(), parts = [], offsets = [], len = 0;
+      function add(x) { var b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; }
+      function obj(num, dict, stream, zipped) {
+        offsets[num] = len;
+        if (stream === undefined) { add(num + ' 0 obj\n' + dict + '\nendobj\n'); return; }
+        var data = zipped || enc.encode(stream);
+        add(num + ' 0 obj\n' + dict.replace(/>>$/, '/Length ' + data.length + (zipped ? ' /Filter /FlateDecode' : '') + ' >>') + '\nstream\n');
+        add(data);
+        add('\nendstream\nendobj\n');
+      }
+      add('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+      obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+      obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+      obj(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.276 841.89] /Resources << /XObject << /M0 5 0 R >> >> /Contents 4 0 R >>');
+      obj(4, '<< >>', pageStr, z[1]);
+      obj(5, '<< /Type /XObject /Subtype /Form /BBox [0 0 ' + L.W + ' ' + L.H + '] /Resources << >> >>', motifStr, z[0]);
+      obj(6, '<< /Title ' + pdfHexString(title) + ' /Producer (Schaeublone-Generator) >>');
+      var xref = len, x = 'xref\n0 7\n0000000000 65535 f \n';
+      for (var n = 1; n <= 6; n++) x += ('0000000000' + offsets[n]).slice(-10) + ' 00000 n \n';
+      add(x + 'trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+      return new Blob(parts, { type: 'application/pdf' });
+    });
+  }
+
+  function exportSheetPDF() {
+    if (!img) { toast('Bitte zuerst ein Foto laden.'); return; }
+    $('#busy').hidden = false;
+    setTimeout(function () {
+      buildSheetPDF().then(function (blob) {
+        download(blob, baseName() + '-bogen-' + S.sheetGrid + '.pdf');
+        toast('PDF gespeichert (A4, ' + sheetCells().cols * sheetCells().rows + ' Bilder).');
+      }).catch(function (e) {
+        console.error(e); toast('PDF-Export fehlgeschlagen: ' + e.message);
+      }).then(function () { $('#busy').hidden = true; });
+    }, 30);
+  }
+
+  // kleine Vorschau des Bogens
+  function renderSheetPreview(L, C, B) {
+    var cv = $('#sheetView');
+    if (!cv || cv.offsetParent === null) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2), cssW = cv.clientWidth || 150;
+    var pw = Math.round(cssW * dpr), ph = Math.round(pw * SHEET_H / SHEET_W);
+    if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+    var ctx = cv.getContext('2d'), k = pw / SHEET_W, G = sheetGeometry(L), M = sheetMarks(G);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, pw, ph);
+    G.cells.forEach(function (c) {
+      ctx.save();
+      if (G.rot) {
+        ctx.setTransform(0, k * G.s, -k * G.s, 0, k * (c.x + L.H * G.s), k * c.y);
+      } else {
+        ctx.setTransform(k * G.s, 0, 0, k * G.s, k * c.x, k * c.y);
+      }
+      ctx.beginPath(); ctx.rect(0, 0, L.W, L.H); ctx.clip();
+      if (C) {
+        for (var i = C.layers.length - 1; i >= 0; i--) { ctx.fillStyle = C.layers[i].color; ctx.fill(C.layers[i].p2d, 'evenodd'); }
+      } else if (B) {
+        ctx.drawImage(B.raster, L.ix, L.iy, L.iw, L.ih);
+      } else {
+        ctx.fillStyle = '#e6e6e6'; ctx.fillRect(L.ix, L.iy, L.iw, L.ih);
+      }
+      ctx.fillStyle = '#000';
+      L.text.forEach(function (t) { ctx.fill(t.p2d); });
+      ctx.restore();
+    });
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    ctx.lineWidth = 0.4;
+    ctx.strokeStyle = '#aaa'; ctx.setLineDash([1.5, 1.5]);
+    M.lines.forEach(function (l) { ctx.beginPath(); ctx.moveTo(l[0], l[1]); ctx.lineTo(l[2], l[3]); ctx.stroke(); });
+    ctx.strokeStyle = '#000'; ctx.setLineDash([]);
+    M.marks.forEach(function (l) { ctx.beginPath(); ctx.moveTo(l[0], l[1]); ctx.lineTo(l[2], l[3]); ctx.stroke(); });
+
+    var mm = function (v) { return v.toFixed(1).replace('.', ','); };
+    $('#sheetInfo').textContent = 'Zelle ' + mm(G.cw) + ' × ' + mm(G.ch) + ' mm · Motiv ' +
+      mm(G.rot ? G.h : G.w) + ' × ' + mm(G.rot ? G.w : G.h) + ' mm' + (G.rot ? ' (um 90° gedreht)' : '') +
+      (S.aspect !== 'sheet' && Math.abs(G.w * G.h - G.cw * G.ch) > 0.05 * G.cw * G.ch ? ' · Tipp: Format „Passend zur Zelle“ nutzt die Fläche voll aus.' : '');
   }
 
   // ------------------------------------------------------------------
@@ -1080,12 +1346,14 @@
     var controls = $('.controls');
     controls.addEventListener('input', onControl);
     controls.addEventListener('change', onControl);
+    controls.addEventListener('toggle', function () { schedule(); }, true);
     $('#file').addEventListener('change', function (ev) { loadFile(ev.target.files[0]); });
     $('#btnPng').addEventListener('click', exportPNG);
     $('#btnPng2').addEventListener('click', exportPNG);
     $('#btnSvg').addEventListener('click', exportSVG);
     $('#btnSvg2').addEventListener('click', exportSVG);
-    $('#btnPrint').addEventListener('click', printA4);
+    $('#btnPrint').addEventListener('click', printSheet);
+    $('#btnSheetPdf').addEventListener('click', exportSheetPDF);
     $('#btnCenter').addEventListener('click', function () {
       S.zoom = 1; S.panX = 0; S.panY = 0; S.rotate = 0;
       syncControls(); schedule();
@@ -1127,6 +1395,8 @@
     state: S,
     loadFile: loadFile,
     buildSVG: function () { return buildSVG(false); },
+    buildSheetSVG: buildSheetSVG,
+    buildSheetPDF: buildSheetPDF,
     ensureAll: ensureAll
   };
 })();
