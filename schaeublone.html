@@ -203,6 +203,12 @@ input[type="text"]:focus, select:focus { outline: 2px solid var(--ink); outline-
 .btn:disabled { opacity: .45; cursor: default; }
 .note { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
 .note.strong { color: var(--ink); }
+.note.error { color: var(--accent); font-weight: 600; }
+.note:empty { display: none; }
+.format-editor { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: #fafafa; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 6px; }
+.grid2 label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.grid2 input { font: inherit; padding: 6px 8px; border: 1px solid #bbb; border-radius: 6px; min-height: 34px; width: 100%; }
 
 .foot {
   max-width: 1400px;
@@ -476,41 +482,68 @@ input[type="text"]:focus, select:focus { outline: 2px solid var(--ink); outline-
     </details>
 
     <details open>
-      <summary>Druckbogen (A4) zum Selbstdrucken</summary>
+      <summary>Druckbogen &amp; Sticker (A4) zum Selbstdrucken</summary>
       <canvas id="sheetView" class="sheet-view" width="210" height="297" aria-label="Vorschau des Druckbogens"></canvas>
       <div class="row">
-        <label for="sheetGrid">Raster</label>
-        <select id="sheetGrid" data-key="sheetGrid">
-          <option value="1x1">1 Bild pro Blatt</option>
-          <option value="2x3">6 Bilder (2 × 3)</option>
-          <option value="2x4">8 Bilder (2 × 4)</option>
-        </select>
+        <label for="sheetFormat">Bogen</label>
+        <select id="sheetFormat" data-key="sheetFormat"></select>
       </div>
-      <div class="row">
-        <label for="sheetMargin">Seitenrand</label>
-        <input type="range" id="sheetMargin" data-key="sheetMargin" min="3" max="20" step="0.5">
-        <output data-out="sheetMargin"></output>
+      <p class="note" id="formatSource"></p>
+      <p class="note">Avery-Zweckform-Bögen sind noch nicht hinterlegt: Lege sie über „Eigenes Format“ an. Die Maße stehen auf der Packung oder in der Vorlage des Herstellers.</p>
+      <div class="buttons">
+        <button type="button" class="btn small" id="btnNewFormat">Eigenes Format …</button>
+        <button type="button" class="btn small" id="btnEditFormat" hidden>Bearbeiten</button>
+        <button type="button" class="btn small" id="btnDeleteFormat" hidden>Löschen</button>
       </div>
-      <div class="row">
-        <label for="sheetGap">Abstand</label>
-        <input type="range" id="sheetGap" data-key="sheetGap" min="0" max="10" step="0.5">
-        <output data-out="sheetGap"></output>
+      <div class="format-editor" id="formatEditor" hidden>
+        <p class="note">Maße in mm, gemessen vom oberen bzw. linken Blattrand (A4: 210 × 297 mm). Vorbelegt mit dem gewählten Bogen.</p>
+        <div class="row text"><label for="cf-name">Name</label><input type="text" id="cf-name" maxlength="60" autocomplete="off"></div>
+        <div class="grid2">
+          <label>Spalten<input type="number" id="cf-cols" min="1" max="10" step="1" inputmode="numeric"></label>
+          <label>Zeilen<input type="number" id="cf-rows" min="1" max="20" step="1" inputmode="numeric"></label>
+          <label>Etikett Breite<input type="number" id="cf-w" min="10" max="210" step="0.1" inputmode="decimal"></label>
+          <label>Etikett Höhe<input type="number" id="cf-h" min="10" max="297" step="0.1" inputmode="decimal"></label>
+          <label>Rand oben<input type="number" id="cf-top" min="0" max="297" step="0.1" inputmode="decimal"></label>
+          <label>Rand links<input type="number" id="cf-left" min="0" max="210" step="0.1" inputmode="decimal"></label>
+          <label>Abstand waagerecht<input type="number" id="cf-gx" min="0" max="200" step="0.1" inputmode="decimal"></label>
+          <label>Abstand senkrecht<input type="number" id="cf-gy" min="0" max="290" step="0.1" inputmode="decimal"></label>
+        </div>
+        <p class="note error" id="formatError" role="alert"></p>
+        <div class="buttons">
+          <button type="button" class="btn small" id="btnSaveFormat">Format speichern</button>
+          <button type="button" class="btn small" id="btnCancelFormat">Abbrechen</button>
+        </div>
+        <p class="note">Eigene Formate werden als Cookie in diesem Browser gespeichert. Bei lokal geöffneten Dateien sperren manche Browser Cookies – dann landen sie im lokalen Browser-Speicher. Es werden nur die Maße gespeichert.</p>
+      </div>
+      <div id="plainControls">
+        <div class="row">
+          <label for="sheetMargin">Seitenrand</label>
+          <input type="range" id="sheetMargin" data-key="sheetMargin" min="5" max="20" step="0.5">
+          <output data-out="sheetMargin"></output>
+        </div>
+        <div class="row">
+          <label for="sheetGap">Abstand</label>
+          <input type="range" id="sheetGap" data-key="sheetGap" min="0" max="10" step="0.5">
+          <output data-out="sheetGap"></output>
+        </div>
       </div>
       <div class="row check">
-        <label><input type="checkbox" data-key="sheetRotate"> Bild um 90° drehen, wenn es so größer wird</label>
+        <label><input type="checkbox" data-key="sheetRotate"> Bild um 90° drehen, wenn es so deutlich größer wird</label>
       </div>
-      <div class="row check">
-        <label><input type="checkbox" data-key="cropMarks"> Schnittmarken am Rand</label>
-      </div>
-      <div class="row check">
-        <label><input type="checkbox" data-key="cutLines"> Schnittlinien zwischen den Bildern (hellgrau)</label>
+      <div id="cutControls">
+        <div class="row check">
+          <label><input type="checkbox" data-key="cropMarks"> Schnittmarken am Rand</label>
+        </div>
+        <div class="row check">
+          <label><input type="checkbox" data-key="cutLines"> Schnittlinien zwischen den Bildern (hellgrau)</label>
+        </div>
       </div>
       <p class="note strong" id="sheetInfo"></p>
       <div class="buttons">
         <button type="button" class="btn" id="btnSheetPdf">Bogen als PDF</button>
         <button type="button" class="btn" id="btnPrint">Bogen drucken</button>
       </div>
-      <p class="note">Beim Drucken „Tatsächliche Größe“ bzw. „100 %“ wählen, nicht „An Seite anpassen“. Die meisten Heimdrucker brauchen mindestens 4–5 mm Seitenrand.</p>
+      <p class="note">Beim Drucken „Tatsächliche Größe“ bzw. „100 %“ wählen, nicht „An Seite anpassen“. Ein Rand von 5 mm zum Blattrand bleibt immer frei (in der Vorschau rötlich). Vor dem Druck auf Etiketten einen Probedruck auf Normalpapier machen und gegen das Etikettenblatt halten.</p>
     </details>
 
     <details>
@@ -942,7 +975,7 @@ var FONT_DATA = {
     textPos: 'below', sideMode: 'rotated', rotDir: 'ccw', gap: 3,
     aspect: 'portrait', margin: 7,
     pngWidth: 2000, png1bit: true,
-    sheetGrid: '2x3', sheetMargin: 8, sheetGap: 0, sheetRotate: true, cropMarks: true, cutLines: false,
+    sheetFormat: 'plain-2x3', sheetMargin: 8, sheetGap: 0, sheetRotate: true, cropMarks: true, cutLines: false,
     remember: false
   };
   // nicht dauerhaft speichern (fotobezogen)
@@ -1063,25 +1096,84 @@ var FONT_DATA = {
   }
 
   // ------------------------------------------------------------------
-  // Druckbogen A4: Zellen-Geometrie (Maße in mm, Ursprung oben links)
+  // Druckbogen A4 (Maße in mm, Ursprung oben links)
   // ------------------------------------------------------------------
   var SHEET_W = 210, SHEET_H = 297;
-  var ROTATE_GAIN = 1.15;   // nur drehen, wenn das Motiv dadurch mindestens 15 % größer wird
-  var GRIDS = { '1x1': [1, 1], '2x3': [2, 3], '2x4': [2, 4] };
+  var SAFE = 5;              // freier Blattrand in mm – wird nie bedruckt
+  var ROTATE_GAIN = 1.15;    // nur drehen, wenn das Motiv dadurch mindestens 15 % größer wird
+  var CUSTOM_COOKIE = 'schaeublone_formate';
+  var CUSTOM_LS = 'schaeublone.formate.v1';
 
-  function sheetCells() {
-    var g = GRIDS[S.sheetGrid] || GRIDS['2x3'], cols = g[0], rows = g[1];
-    var m = S.sheetMargin, gap = S.sheetGap;
-    var cw = (SHEET_W - 2 * m - (cols - 1) * gap) / cols;
-    var ch = (SHEET_H - 2 * m - (rows - 1) * gap) / rows;
-    return { cols: cols, rows: rows, m: m, gap: gap, cw: cw, ch: ch };
+  // Normalpapier: Raster aus Seitenrand und Abstand, mit Schnittmarken
+  var PLAIN_FORMATS = [
+    { id: 'plain-1x1', cols: 1, rows: 1, name: '1 Bild pro Blatt' },
+    { id: 'plain-1x2', cols: 1, rows: 2, name: '2 Bilder (1 × 2)' },
+    { id: 'plain-2x3', cols: 2, rows: 3, name: '6 Bilder (2 × 3)' },
+    { id: 'plain-2x4', cols: 2, rows: 4, name: '8 Bilder (2 × 4)' }
+  ];
+  // Etikettenbögen der Hersteller: Etikett w × h, Rand oben/links, Abstand gx/gy (alles mm)
+  var LABEL_FORMATS = [
+    // Quelle: HERMA-Stanzvorlagen (herma.de, Download „Stanzvorlage“ je Artikel), Stand 12/2026
+    { id: 'herma-4428', group: 'HERMA', name: '4428 – 1 × 210 × 297 mm (randlos)', cols: 1, rows: 1, w: 210, h: 297, top: 0, left: 0, gx: 0, gy: 0, source: 'HERMA-Stanzvorlage 4428' },
+    { id: 'herma-4252', group: 'HERMA', name: '4252 – 1 × 199,6 × 289,1 mm', cols: 1, rows: 1, w: 199.6, h: 289.1, top: 3.95, left: 5.2, gx: 0, gy: 0, source: 'HERMA-Stanzvorlage 4252' },
+    { id: 'herma-4628', group: 'HERMA', name: '4628 – 2 × 210 × 148,5 mm (1 × 2, randlos)', cols: 1, rows: 2, w: 210, h: 148.5, top: 0, left: 0, gx: 0, gy: 0, source: 'HERMA-Stanzvorlage 4628' },
+    { id: 'herma-4249', group: 'HERMA', name: '4249 – 2 × 199,6 × 143,5 mm (1 × 2)', cols: 1, rows: 2, w: 199.6, h: 143.5, top: 5, left: 5.2, gx: 0, gy: 0, source: 'HERMA-Stanzvorlage 4249' },
+    { id: 'herma-4502', group: 'HERMA', name: '4502 – 6 × 99,06 × 93,13 mm (2 × 3)', cols: 2, rows: 3, w: 99.06, h: 93.13, top: 8.805, left: 4.67, gx: 2.54, gy: 0, source: 'HERMA-Stanzvorlage 4502' },
+    { id: 'herma-4626', group: 'HERMA', name: '4626 – 8 × 105 × 74,25 mm (2 × 4, randlos)', cols: 2, rows: 4, w: 105, h: 74.25, top: 0, left: 0, gx: 0, gy: 0, source: 'HERMA-Stanzvorlage 4626 (auch 4470, 5062)' },
+    { id: 'herma-4426', group: 'HERMA', name: '4426 – 8 × 105 × 70 mm (2 × 4)', cols: 2, rows: 4, w: 105, h: 70, top: 8.5, left: 0, gx: 0, gy: 0, source: 'HERMA-Stanzvorlage 4426' }
+  ];
+
+  var customFormats = [];
+
+  function allFormats() {
+    var list = PLAIN_FORMATS.map(function (f) {
+      return { id: f.id, kind: 'plain', group: 'Normalpapier (zum Ausschneiden)', name: f.name, cols: f.cols, rows: f.rows };
+    });
+    LABEL_FORMATS.forEach(function (f) { list.push(Object.assign({ kind: 'label' }, f)); });
+    customFormats.forEach(function (f) { list.push(Object.assign({ kind: 'custom', group: 'Eigene Formate' }, f)); });
+    return list;
+  }
+
+  function currentFormat() {
+    var list = allFormats();
+    for (var i = 0; i < list.length; i++) if (list[i].id === S.sheetFormat) return list[i];
+    return list[2]; // Normalpapier 2 × 3
+  }
+
+  // Rechtecke aller Etiketten bzw. Zellen eines Formats
+  function formatRects(f) {
+    var rects = [], r, c, w, h, left, top, gx, gy;
+    if (f.kind === 'plain') {
+      var m = Math.max(SAFE, S.sheetMargin), gap = S.sheetGap;
+      w = (SHEET_W - 2 * m - (f.cols - 1) * gap) / f.cols;
+      h = (SHEET_H - 2 * m - (f.rows - 1) * gap) / f.rows;
+      left = m; top = m; gx = gap; gy = gap;
+    } else {
+      w = f.w; h = f.h; left = f.left; top = f.top; gx = f.gx; gy = f.gy;
+    }
+    for (r = 0; r < f.rows; r++) {
+      for (c = 0; c < f.cols; c++) rects.push({ x: left + c * (w + gx), y: top + r * (h + gy), w: w, h: h });
+    }
+    return rects;
+  }
+
+  // Bogenaufbau: Etiketten, freier Rand und nutzbare Motivfläche je Etikett
+  function sheetLayout() {
+    var f = currentFormat(), rects = formatRects(f), minEdge = Infinity;
+    rects.forEach(function (q) {
+      minEdge = Math.min(minEdge, q.x, q.y, SHEET_W - q.x - q.w, SHEET_H - q.y - q.h);
+    });
+    // Reicht ein Etikett näher als SAFE an den Blattrand, werden alle Motive gleichmäßig eingerückt
+    var inset = Math.max(0, SAFE - minEdge);
+    var cw = rects[0].w - 2 * inset, ch = rects[0].h - 2 * inset;
+    return { f: f, rects: rects, inset: inset, cw: Math.max(1, cw), ch: Math.max(1, ch), cols: f.cols, rows: f.rows };
   }
 
   // Seitenverhältnis (Höhe/Breite) des Motivs
   function aspectRatio() {
     if (S.aspect === 'sheet') {
-      var c = sheetCells(), r = c.ch / c.cw;
-      // deutlich quer liegende Zellen werden (mit Drehoption) mit einem Hochformat-Motiv gedreht befüllt
+      var c = sheetLayout(), r = c.ch / c.cw;
+      // deutlich quer liegende Etiketten werden (mit Drehoption) mit einem Hochformat-Motiv gedreht befüllt
       return S.sheetRotate && r < 1 / ROTATE_GAIN ? 1 / r : r;
     }
     return ASPECTS[S.aspect] || ASPECTS.portrait;
@@ -1089,59 +1181,110 @@ var FONT_DATA = {
 
   function designMM() {
     if (S.aspect === 'sheet') {
-      var c = sheetCells(), r = aspectRatio(), w = r * c.cw > c.ch + 0.01 ? c.ch : c.cw;
+      var c = sheetLayout(), r = aspectRatio(), w = r * c.cw > c.ch + 0.01 ? c.ch : c.cw;
       return [Math.round(w * 100) / 100, Math.round(w * r * 100) / 100];
     }
     return ASPECT_MM[S.aspect] || ASPECT_MM.portrait;
   }
 
-  // Platzierung des Motivs (L.W × L.H Einheiten) in jeder Zelle
+  // Platzierung des Motivs (L.W × L.H Einheiten) in jedem Etikett
   function sheetGeometry(L) {
-    var c = sheetCells();
+    var c = sheetLayout();
     var s0 = Math.min(c.cw / L.W, c.ch / L.H), s1 = Math.min(c.cw / L.H, c.ch / L.W);
     var rot = S.sheetRotate && s1 > s0 * ROTATE_GAIN;
     var s = rot ? s1 : s0;
     var w = (rot ? L.H : L.W) * s, h = (rot ? L.W : L.H) * s;
-    var cells = [];
-    for (var r = 0; r < c.rows; r++) {
-      for (var k = 0; k < c.cols; k++) {
-        var cx = c.m + k * (c.cw + c.gap), cy = c.m + r * (c.ch + c.gap);
-        cells.push({ cx: cx, cy: cy, x: cx + (c.cw - w) / 2, y: cy + (c.ch - h) / 2 });
-      }
-    }
-    c.s = s; c.rot = rot; c.w = w; c.h = h; c.cells = cells; c.L = L;
+    c.cells = c.rects.map(function (q) {
+      return { x: q.x + (q.w - w) / 2, y: q.y + (q.h - h) / 2 };
+    });
+    c.s = s; c.rot = rot; c.w = w; c.h = h; c.L = L;
     return c;
   }
 
-  // Schnittmarken und -linien (Liste von Strecken in mm)
+  // Schnittmarken und -linien (Strecken in mm). Nie im freien Rand von SAFE mm.
   function sheetMarks(G) {
-    var xs = [], ys = [], marks = [], lines = [], i;
-    for (i = 0; i < G.cols; i++) {
-      var x0 = G.m + i * (G.cw + G.gap);
-      xs.push(x0, x0 + G.cw);
+    var marks = [], lines = [];
+    if (G.f.kind === 'label') return { marks: marks, lines: lines };
+    function uniq(a) {
+      return a.filter(function (v, j) { return a.findIndex(function (u) { return Math.abs(u - v) < 0.01; }) === j; })
+        .sort(function (a1, b1) { return a1 - b1; });
     }
-    for (i = 0; i < G.rows; i++) {
-      var y0 = G.m + i * (G.ch + G.gap);
-      ys.push(y0, y0 + G.ch);
-    }
-    function uniq(a) { return a.filter(function (v, j) { return a.findIndex(function (u) { return Math.abs(u - v) < 0.01; }) === j; }); }
+    var xs = [], ys = [];
+    G.rects.forEach(function (q) { xs.push(q.x, q.x + q.w); ys.push(q.y, q.y + q.h); });
     xs = uniq(xs); ys = uniq(ys);
-    var off = 1, len = Math.min(5, G.m - 1.5);
-    if (S.cropMarks && len > 0.8) {
+    var minX = xs[0], maxX = xs[xs.length - 1], minY = ys[0], maxY = ys[ys.length - 1];
+    if (S.cropMarks) {
+      var gap = 1, minLen = 1;
       xs.forEach(function (x) {
-        marks.push([x, G.m - off - len, x, G.m - off]);
-        marks.push([x, SHEET_H - G.m + off, x, SHEET_H - G.m + off + len]);
+        if (minY - gap - SAFE >= minLen) marks.push([x, SAFE, x, minY - gap]);
+        if (SHEET_H - SAFE - (maxY + gap) >= minLen) marks.push([x, maxY + gap, x, SHEET_H - SAFE]);
       });
       ys.forEach(function (y) {
-        marks.push([G.m - off - len, y, G.m - off, y]);
-        marks.push([SHEET_W - G.m + off, y, SHEET_W - G.m + off + len, y]);
+        if (minX - gap - SAFE >= minLen) marks.push([SAFE, y, minX - gap, y]);
+        if (SHEET_W - SAFE - (maxX + gap) >= minLen) marks.push([maxX + gap, y, SHEET_W - SAFE, y]);
       });
     }
     if (S.cutLines) {
-      xs.forEach(function (x) { if (x > G.m + 0.01 && x < SHEET_W - G.m - 0.01) lines.push([x, G.m, x, SHEET_H - G.m]); });
-      ys.forEach(function (y) { if (y > G.m + 0.01 && y < SHEET_H - G.m - 0.01) lines.push([G.m, y, SHEET_W - G.m, y]); });
+      var y1 = Math.max(SAFE, minY), y2 = Math.min(SHEET_H - SAFE, maxY);
+      var x1 = Math.max(SAFE, minX), x2 = Math.min(SHEET_W - SAFE, maxX);
+      xs.forEach(function (x) { if (x > minX + 0.01 && x < maxX - 0.01) lines.push([x, y1, x, y2]); });
+      ys.forEach(function (y) { if (y > minY + 0.01 && y < maxY - 0.01) lines.push([x1, y, x2, y]); });
     }
     return { marks: marks, lines: lines };
+  }
+
+  // ---------- eigene Formate: Cookie, ersatzweise localStorage ----------
+  function readCookie(name) {
+    try {
+      var parts = document.cookie ? document.cookie.split('; ') : [];
+      for (var i = 0; i < parts.length; i++) {
+        var eq = parts[i].indexOf('=');
+        if (parts[i].slice(0, eq) === name) return decodeURIComponent(parts[i].slice(eq + 1));
+      }
+    } catch (e) { /* Cookies nicht verfügbar */ }
+    return null;
+  }
+
+  function validCustom(f) {
+    var nums = ['cols', 'rows', 'w', 'h', 'top', 'left', 'gx', 'gy'];
+    return f && typeof f.id === 'string' && typeof f.name === 'string' &&
+      nums.every(function (k) { return typeof f[k] === 'number' && isFinite(f[k]); });
+  }
+
+  function loadCustomFormats() {
+    var raw = readCookie(CUSTOM_COOKIE), list = null;
+    if (!raw) { try { raw = localStorage.getItem(CUSTOM_LS); } catch (e) { raw = null; } }
+    try { list = raw ? JSON.parse(raw) : []; } catch (e) { list = []; }
+    customFormats = Array.isArray(list) ? list.filter(validCustom) : [];
+  }
+
+  // speichert die Liste; Ergebnis: 'cookie', 'local' oder 'fail'
+  function storeCustomFormats() {
+    var json = JSON.stringify(customFormats.map(function (f) {
+      return { id: f.id, name: f.name, cols: f.cols, rows: f.rows, w: f.w, h: f.h, top: f.top, left: f.left, gx: f.gx, gy: f.gy };
+    }));
+    var enc = encodeURIComponent(json);
+    if (enc.length > 3800) return 'toolong';
+    var where = 'fail';
+    try {
+      if (customFormats.length) {
+        document.cookie = CUSTOM_COOKIE + '=' + enc + '; max-age=31536000; path=/; SameSite=Strict' +
+          (location.protocol === 'https:' ? '; Secure' : '');
+      } else {
+        document.cookie = CUSTOM_COOKIE + '=; max-age=0; path=/; SameSite=Strict';
+      }
+      if ((readCookie(CUSTOM_COOKIE) || '') === (customFormats.length ? json : '')) where = 'cookie';
+    } catch (e) { /* Cookies gesperrt */ }
+    try {
+      // Cookies gehen bei lokal geöffneten Dateien (file://) in manchen Browsern nicht – dann localStorage
+      if (where !== 'cookie') {
+        if (customFormats.length) localStorage.setItem(CUSTOM_LS, json); else localStorage.removeItem(CUSTOM_LS);
+        where = 'local';
+      } else {
+        localStorage.removeItem(CUSTOM_LS);
+      }
+    } catch (e) { /* auch localStorage nicht verfügbar */ }
+    return where;
   }
 
   function isSide() { return S.textPos === 'left' || S.textPos === 'right'; }
@@ -2165,8 +2308,9 @@ var FONT_DATA = {
     $('#busy').hidden = false;
     setTimeout(function () {
       buildSheetPDF().then(function (blob) {
-        download(blob, baseName() + '-bogen-' + S.sheetGrid + '.pdf');
-        toast('PDF gespeichert (A4, ' + sheetCells().cols * sheetCells().rows + ' Bilder).');
+        var f = currentFormat();
+        download(blob, baseName() + '-bogen-' + f.id.replace(/[^a-z0-9-]+/gi, '') + '.pdf');
+        toast('PDF gespeichert (A4, ' + f.cols * f.rows + ' Motive).');
       }).catch(function (e) {
         console.error(e); toast('PDF-Export fehlgeschlagen: ' + e.message);
       }).then(function () { $('#busy').hidden = true; });
@@ -2183,6 +2327,15 @@ var FONT_DATA = {
     var ctx = cv.getContext('2d'), k = pw / SHEET_W, G = sheetGeometry(L), M = sheetMarks(G);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, pw, ph);
+    // nur Vorschau: freier Rand (rot getönt) und Etikettenumrisse
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    ctx.fillStyle = 'rgba(200,16,46,.08)';
+    ctx.fillRect(0, 0, SHEET_W, SAFE); ctx.fillRect(0, SHEET_H - SAFE, SHEET_W, SAFE);
+    ctx.fillRect(0, SAFE, SAFE, SHEET_H - 2 * SAFE); ctx.fillRect(SHEET_W - SAFE, SAFE, SAFE, SHEET_H - 2 * SAFE);
+    if (G.f.kind !== 'plain') {
+      ctx.strokeStyle = '#9ab'; ctx.lineWidth = 0.35;
+      G.rects.forEach(function (q) { ctx.strokeRect(q.x, q.y, q.w, q.h); });
+    }
     G.cells.forEach(function (c) {
       ctx.save();
       if (G.rot) {
@@ -2210,9 +2363,107 @@ var FONT_DATA = {
     M.marks.forEach(function (l) { ctx.beginPath(); ctx.moveTo(l[0], l[1]); ctx.lineTo(l[2], l[3]); ctx.stroke(); });
 
     var mm = function (v) { return v.toFixed(1).replace('.', ','); };
-    $('#sheetInfo').textContent = 'Zelle ' + mm(G.cw) + ' × ' + mm(G.ch) + ' mm · Motiv ' +
+    var q0 = G.rects[0];
+    $('#sheetInfo').textContent = G.rects.length + ' × ' + (G.f.kind === 'plain' ? 'Feld ' : 'Etikett ') + mm(q0.w) + ' × ' + mm(q0.h) + ' mm · Motiv ' +
       mm(G.rot ? G.h : G.w) + ' × ' + mm(G.rot ? G.w : G.h) + ' mm' + (G.rot ? ' (um 90° gedreht)' : '') +
+      (G.inset > 0.01 ? ' · Motive um ' + mm(G.inset) + ' mm eingerückt, damit ' + SAFE + ' mm Blattrand frei bleiben' : '') +
       (S.aspect !== 'sheet' && Math.abs(G.w * G.h - G.cw * G.ch) > 0.05 * G.cw * G.ch ? ' · Tipp: Format „Passend zur Zelle“ nutzt die Fläche voll aus.' : '');
+  }
+
+  // ---------- Bogenauswahl und Editor für eigene Formate ----------
+  function populateFormats() {
+    var sel = $('#sheetFormat'), groups = {}, order = [];
+    sel.innerHTML = '';
+    allFormats().forEach(function (f) {
+      if (!groups[f.group]) { groups[f.group] = document.createElement('optgroup'); groups[f.group].label = f.group; order.push(f.group); }
+      var o = document.createElement('option');
+      o.value = f.id; o.textContent = f.name;
+      groups[f.group].appendChild(o);
+    });
+    order.forEach(function (g) { sel.appendChild(groups[g]); });
+    sel.value = currentFormat().id;
+  }
+
+  function updateSheetUI() {
+    var f = currentFormat();
+    $('#plainControls').hidden = f.kind !== 'plain';
+    $('#cutControls').hidden = f.kind === 'label';
+    $('#btnEditFormat').hidden = f.kind !== 'custom';
+    $('#btnDeleteFormat').hidden = f.kind !== 'custom';
+    $('#formatSource').textContent = f.source ? 'Maße: ' + f.source : '';
+  }
+
+  var editingId = null;
+  var EDIT_FIELDS = ['name', 'cols', 'rows', 'w', 'h', 'top', 'left', 'gx', 'gy'];
+
+  function openEditor(fromCurrent, editId) {
+    var f = currentFormat(), q = formatRects(f), src;
+    if (editId) src = f;
+    else {
+      var r0 = q[0], r1 = q[1] || r0, rN = q[f.cols] || r0;
+      src = {
+        name: fromCurrent ? 'Eigenes Format (' + f.cols + ' × ' + f.rows + ')' : 'Eigenes Format',
+        cols: f.cols, rows: f.rows, w: r0.w, h: r0.h, top: r0.y, left: r0.x,
+        gx: f.cols > 1 ? r1.x - r0.x - r0.w : 0, gy: f.rows > 1 ? rN.y - r0.y - r0.h : 0
+      };
+    }
+    editingId = editId || null;
+    EDIT_FIELDS.forEach(function (k) {
+      var v = src[k];
+      $('#cf-' + k).value = typeof v === 'number' ? Math.round(v * 100) / 100 : v;
+    });
+    $('#formatError').textContent = '';
+    $('#formatEditor').hidden = false;
+    $('#cf-name').focus();
+  }
+
+  function saveEditor() {
+    var f = { id: editingId || 'eigen-' + Date.now().toString(36) }, err = '';
+    EDIT_FIELDS.forEach(function (k) {
+      var v = $('#cf-' + k).value.trim();
+      f[k] = k === 'name' ? v : Number(v.replace(',', '.'));
+    });
+    if (!f.name) err = 'Bitte einen Namen angeben.';
+    else if (!(Number.isInteger(f.cols) && Number.isInteger(f.rows) && f.cols >= 1 && f.rows >= 1 && f.cols <= 10 && f.rows <= 20)) err = 'Spalten und Zeilen müssen ganze Zahlen sein (1–10 bzw. 1–20).';
+    else if (!(f.w >= 10 && f.h >= 10)) err = 'Etiketten müssen mindestens 10 × 10 mm groß sein.';
+    else if ([f.top, f.left, f.gx, f.gy].some(function (v) { return !(v >= 0); })) err = 'Ränder und Abstände dürfen nicht negativ sein.';
+    else if (f.left + f.cols * f.w + (f.cols - 1) * f.gx > SHEET_W + 0.05) err = 'Das passt nicht in die Breite: Rand links + Spalten × Breite + Abstände ist größer als 210 mm.';
+    else if (f.top + f.rows * f.h + (f.rows - 1) * f.gy > SHEET_H + 0.05) err = 'Das passt nicht in die Höhe: Rand oben + Zeilen × Höhe + Abstände ist größer als 297 mm.';
+    else {
+      var inset = 0;
+      formatRects(Object.assign({ kind: 'custom' }, f)).forEach(function (q) {
+        inset = Math.max(inset, SAFE - Math.min(q.x, q.y, SHEET_W - q.x - q.w, SHEET_H - q.y - q.h));
+      });
+      if (f.w - 2 * inset < 10 || f.h - 2 * inset < 10) err = 'Nach Abzug des freien Rands von ' + SAFE + ' mm bliebe kaum Platz für das Motiv.';
+    }
+    if (err) { $('#formatError').textContent = err; return; }
+    f.name = f.name.slice(0, 60);
+    var idx = customFormats.findIndex(function (x) { return x.id === f.id; });
+    var before = customFormats.slice();
+    if (idx >= 0) customFormats[idx] = f; else customFormats.push(f);
+    var where = storeCustomFormats();
+    if (where === 'toolong') {
+      customFormats = before;
+      $('#formatError').textContent = 'Zu viele eigene Formate für ein Cookie (max. ca. 4 KB). Bitte erst eines löschen.';
+      return;
+    }
+    S.sheetFormat = f.id;
+    $('#formatEditor').hidden = true;
+    populateFormats(); syncControls(); saveSettings(); schedule();
+    toast(where === 'cookie' ? 'Format gespeichert (Cookie in diesem Browser).'
+      : where === 'local' ? 'Format gespeichert. Cookies sind bei lokal geöffneten Dateien gesperrt – stattdessen im lokalen Browser-Speicher abgelegt.'
+      : 'Format gilt nur bis zum Schließen – der Browser erlaubt keine Speicherung.', 4500);
+  }
+
+  function deleteFormat() {
+    var f = currentFormat();
+    if (f.kind !== 'custom') return;
+    if (!window.confirm('Eigenes Format „' + f.name + '“ löschen?')) return;
+    customFormats = customFormats.filter(function (x) { return x.id !== f.id; });
+    storeCustomFormats();
+    S.sheetFormat = DEFAULTS.sheetFormat;
+    populateFormats(); syncControls(); saveSettings(); schedule();
+    toast('Format gelöscht.');
   }
 
   // ------------------------------------------------------------------
@@ -2247,6 +2498,7 @@ var FONT_DATA = {
     $all('[data-show]').forEach(function (el) {
       el.hidden = !el.dataset.show.split('&').every(test);
     });
+    if ($('#sheetFormat')) updateSheetUI();
   }
 
   function onControl(ev) {
@@ -2272,6 +2524,12 @@ var FONT_DATA = {
     $('#btnSvg2').addEventListener('click', exportSVG);
     $('#btnPrint').addEventListener('click', printSheet);
     $('#btnSheetPdf').addEventListener('click', exportSheetPDF);
+    $('#btnNewFormat').addEventListener('click', function () { openEditor(true, null); });
+    $('#btnEditFormat').addEventListener('click', function () { openEditor(false, currentFormat().id); });
+    $('#btnDeleteFormat').addEventListener('click', deleteFormat);
+    $('#btnSaveFormat').addEventListener('click', saveEditor);
+    $('#btnCancelFormat').addEventListener('click', function () { $('#formatEditor').hidden = true; });
+    $('#formatEditor').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); saveEditor(); } });
     $('#btnCenter').addEventListener('click', function () {
       S.zoom = 1; S.panX = 0; S.panY = 0; S.rotate = 0;
       syncControls(); schedule();
@@ -2302,6 +2560,8 @@ var FONT_DATA = {
   // Start
   // ------------------------------------------------------------------
   loadSettings();
+  loadCustomFormats();
+  populateFormats();
   installLogoFont();
   bind();
   syncControls();

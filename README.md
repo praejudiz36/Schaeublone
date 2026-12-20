@@ -22,7 +22,12 @@ Eine Web-App in **einer einzigen HTML-Datei**: Sie macht aus einem Porträtfoto 
 - Export:
   - **PNG** von 1000 bis 6000 px Breite, optional als reine Flächen ohne Kantenglättung
   - **SVG**: Vektorisierung mit eigenem Tracer, Text als Pfade, Bild und Text als getrennte Inkscape-Ebenen
-  - **Druckbogen A4 zum Selbstdrucken**: 1, 6 (2 × 3) oder 8 (2 × 4) Motive pro Blatt, Seitenrand und Abstand einstellbar, Schnittmarken und Schnittlinien, automatisches Drehen um 90°, wenn das Motiv dadurch deutlich größer wird; als Vektor-PDF (eigener PDF-Schreiber, Graustufen) oder direkt über den Browser drucken
+  - **Druckbogen und Sticker (A4) zum Selbstdrucken**, als Vektor-PDF (eigener PDF-Schreiber) oder direkt über den Browser:
+    - Normalpapier mit 1, 2 (1 × 2), 6 (2 × 3) oder 8 (2 × 4) Motiven, Seitenrand und Abstand einstellbar, Schnittmarken und Schnittlinien
+    - HERMA-Etikettenbögen 4428, 4252 (1 ×), 4628, 4249 (1 × 2), 4502 (2 × 3), 4626, 4426 (2 × 4); Maße aus den HERMA-Stanzvorlagen
+    - eigene Bogenformate (Spalten, Zeilen, Etikettmaße, Ränder, Abstände), gespeichert als Cookie bzw. bei lokal geöffneter Datei im localStorage
+    - immer mindestens 5 mm freier Blattrand: Reicht ein Etikett näher an den Rand, werden alle Motive gleichmäßig eingerückt
+    - automatisches Drehen um 90°, wenn das Motiv dadurch mindestens 15 % größer wird
   - Format „Passend zur Zelle“: Das Motiv füllt die Zelle im Druckbogen genau aus
 - Nice-to-have:
   - automatische **Stege** für eingeschlossene Inseln (kürzester Weg zum Rand), damit sich die Vorlage als Sprühschablone schneiden lässt

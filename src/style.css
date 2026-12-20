@@ -122,6 +122,12 @@ input[type="text"]:focus, select:focus { outline: 2px solid var(--ink); outline-
 .btn:disabled { opacity: .45; cursor: default; }
 .note { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
 .note.strong { color: var(--ink); }
+.note.error { color: var(--accent); font-weight: 600; }
+.note:empty { display: none; }
+.format-editor { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: #fafafa; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 6px; }
+.grid2 label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.grid2 input { font: inherit; padding: 6px 8px; border: 1px solid #bbb; border-radius: 6px; min-height: 34px; width: 100%; }
 
 .foot {
   max-width: 1400px;
