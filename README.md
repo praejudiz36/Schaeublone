@@ -2,7 +2,7 @@
 
 Eine Web-App in **einer einzigen HTML-Datei**: Sie macht aus einem Porträtfoto eine Schablonengrafik im Stil der „Stasi 2.0“-Schäublone. Das Gesicht wird zur reinen Schwarzweiß-Fläche, darunter oder darüber steht ein Schriftzug in Schablonenschrift.
 
-**Benutzen:** `schaeublone.html` herunterladen und im Browser öffnen. Das geht auch offline.
+**Benutzen:** `schaeublone.html` herunterladen und im Browser öffnen. Das geht auch offline. Für die Weitergabe genügt diese eine Datei: Sie enthält alle Bibliotheken, Schriften und Lizenztexte.
 
 ## Datenschutz
 
@@ -37,7 +37,7 @@ node build.mjs
 
 ## Lizenzen
 
-- Generator: Lizenz noch nicht festgelegt
+- Generator: eigene Lizenz mit Zweckbindung (`LICENSE`). Sie schließt u. a. rechtsextreme, völkische, konservative und verschwörungsideologische Zwecke aus. Der Lizenztext ist auch in `schaeublone.html` eingebettet.
 - Eingebettete Fremdkomponenten (deren Hinweise müssen erhalten bleiben):
   - opentype.js © Frederik De Bleser, MIT-Lizenz (`vendor/opentype.LICENSE`)
   - Schriften Allerta Stencil, Stardos Stencil, Saira Stencil One: SIL Open Font License 1.1 (`fonts/OFL-*.txt`)

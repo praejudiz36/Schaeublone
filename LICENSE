@@ -1,0 +1,67 @@
+Schäublone-Generator – Lizenz mit Zweckbindung (Fassung 1.0)
+
+§ 1 Rechteeinräumung
+(1) Der Lizenzgeber räumt jeder Person unentgeltlich das einfache, räumlich und
+zeitlich unbeschränkte Recht ein, die Software zu nutzen, zu vervielfältigen,
+zu bearbeiten und unverändert oder bearbeitet weiterzugeben – ausschließlich
+unter den Bedingungen dieser Lizenz.
+(2) Bei jeder Weitergabe sind dieser Lizenztext und die Hinweise auf die
+Fremdkomponenten (§ 5) beizufügen. Bearbeitungen dürfen nur unter dieser Lizenz
+oder einer Lizenz mit mindestens gleichwertiger Zweckbindung weitergegeben werden.
+
+§ 2 Ausgeschlossene Zwecke
+(1) Die Software und die mit ihr erzeugten Grafiken dürfen nicht zur Förderung
+der folgenden Ziele verwendet werden:
+  a) rechtsextreme und völkische Ziele, insbesondere die Abwertung von Menschen
+     wegen Herkunft, Abstammung, Hautfarbe, Religion, Geschlecht, sexueller
+     Identität oder Behinderung; die Vorstellung einer ethnisch homogenen
+     „Volksgemeinschaft“; die Verharmlosung oder Rechtfertigung
+     nationalsozialistischer Verbrechen;
+  b) konservative Ziele, d. h. die Werbung für Parteien, Organisationen,
+     Kandidierende oder Kampagnen, die sich selbst als konservativ bezeichnen
+     oder deren Programm überwiegend darauf gerichtet ist, bestehende
+     gesellschaftliche Hierarchien und Traditionen gegen Veränderung zu bewahren;
+  c) verschwörungsideologische Ziele, d. h. die Verbreitung von Erzählungen,
+     nach denen geheime Gruppen gesellschaftliche Ereignisse planvoll steuern
+     (etwa Mythen von einer jüdischen Weltverschwörung, vom
+     „Bevölkerungsaustausch“, vom „Great Reset“ oder Reichsbürger-Narrative);
+  d) die Diffamierung abgebildeter Menschen als „links“, „linksgrün“, „woke“,
+     „Gutmensch“, „Antifa“ oder mit vergleichbaren Zuschreibungen, d. h. jede
+     Darstellung, die eine abgebildete Person durch eine solche Zuschreibung
+     herabwürdigen, verächtlich machen, lächerlich machen oder als vermeintlich
+     oder tatsächlich linkes Feindbild markieren soll.
+(2) Ein Verstoß liegt jedenfalls vor bei Verwendung durch oder für
+Organisationen, die eine Verfassungsschutzbehörde des Bundes oder eines Landes
+als rechtsextremistisch, als Verdachtsfall oder als Teil der Reichsbürger- und
+Selbstverwalter-Szene einstuft.
+
+§ 3 Klarstellung
+(1) Erlaubt bleibt die Verwendung zur Kritik, Satire, Berichterstattung, Bildung
+oder Forschung über die in § 2 Abs. 1 Buchst. a bis c genannten Bestrebungen,
+auch wenn dabei Personen oder Organisationen aus diesem Spektrum abgebildet
+werden.
+(2) § 2 Abs. 1 Buchst. d erfasst nicht Darstellungen, in denen sich die
+abgebildete Person selbst einer politischen Richtung zuordnet oder in denen
+eine solche Zuordnung mit ihrer Einwilligung und ohne herabwürdigende Absicht
+erfolgt.
+
+§ 4 Erlöschen
+Wer gegen § 2 verstößt, verliert alle Rechte aus dieser Lizenz automatisch und
+mit sofortiger Wirkung. Rechte Dritter, die die Software rechtmäßig erhalten
+haben, bleiben unberührt, solange diese nicht selbst verstoßen.
+
+§ 5 Fremdkomponenten
+Die eingebetteten Schriften (Allerta Stencil, Stardos Stencil, Saira Stencil
+One; SIL Open Font License 1.1) und opentype.js (MIT-Lizenz) unterliegen
+ausschließlich ihren eigenen Lizenzen. Diese Lizenz gilt nur für die übrigen
+Teile der Software.
+
+§ 6 Haftung
+Die Software wird unentgeltlich und ohne Gewähr überlassen. Der Lizenzgeber
+haftet nur für Vorsatz und grobe Fahrlässigkeit sowie nach zwingenden
+gesetzlichen Vorschriften.
+
+§ 7 Anwendbares Recht
+Es gilt das Recht der Bundesrepublik Deutschland.
+
+Lizenzgeber: [Name, Pseudonym oder Verein einsetzen]
